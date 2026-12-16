@@ -33,6 +33,13 @@ async function fetchJSON(url) {
         }
         throw new Error('AUTH_REQUIRED');
     }
+    if (res.status === 402) {
+        const data = await res.json().catch(() => ({}));
+        if (typeof window.openSubscriptionModal === 'function') {
+            window.openSubscriptionModal({ locked: true, reason: data.error });
+        }
+        throw new Error('SUBSCRIPTION_REQUIRED');
+    }
     if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
     }
@@ -221,6 +228,12 @@ function setActiveNav(activeLink) {
 
 async function handleRouting() {
     if (!window.currentAuthUser) return;
+    if (window.currentAuthUser.subscription?.active === false) {
+        if (typeof window.openSubscriptionModal === 'function') {
+            window.openSubscriptionModal({ locked: true });
+        }
+        return;
+    }
     const hash = window.location.hash;
     countryPills.style.display = 'none';
     resetPagination();
@@ -576,7 +589,9 @@ async function loadHomeCatalog(type = 'movie') {
         rowsEl.innerHTML = rowsConfig.map((row, idx) => renderHorizontalRow(row, idx)).join('');
     } catch (err) {
         stopHeroAutoSlide();
-        rowsEl.innerHTML = '<div class="error">Gagal memuat katalog. Periksa koneksi Anda.</div>';
+        rowsEl.innerHTML = err.message === 'SUBSCRIPTION_REQUIRED'
+            ? '<div class="error">🔒 Akses terkunci — wajib langganan 1 bulan Rp 30.000 via QRIS.</div>'
+            : '<div class="error">Gagal memuat katalog. Periksa koneksi Anda.</div>';
     }
 }
 
