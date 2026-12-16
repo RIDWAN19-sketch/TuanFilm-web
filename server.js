@@ -5,7 +5,8 @@ const {
   requireAuth,
   handleLogin,
   handleLogout,
-  handleMe
+  handleMe,
+  handleSubscriptionInfo
 } = require('./lib/auth');
 
 const app  = express();
@@ -30,10 +31,11 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-/* ================= ROUTES AUTENTIKASI (STATELESS MODEL 1) ================= */
+/* ================= ROUTES AUTENTIKASI & LANGGANAN (MODEL 1) ================= */
 app.post('/api/auth/login', handleLogin);
 app.post('/api/auth/logout', handleLogout);
 app.get('/api/auth/me', handleMe);
+app.get('/api/subscription/info', handleSubscriptionInfo);
 
 // Wajib login untuk seluruh fitur API film, series, pencarian, dan TV langsung
 app.use(['/api/movies', '/api/tv', '/api/search', '/api/live-tv'], requireAuth);
