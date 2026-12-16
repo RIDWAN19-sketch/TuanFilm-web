@@ -46,7 +46,7 @@ body {
     max-width: 1440px;
     margin: 0 auto;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
@@ -55,33 +55,38 @@ body {
 .nav-left {
     display: flex;
     align-items: center;
-    gap: 2rem;
+    gap: 1.35rem;
+    min-width: 0;
 }
 
 .logo {
-    font-size: 1.75rem;
+    font-size: 1.65rem;
     font-weight: 800;
-    letter-spacing: 1px;
+    letter-spacing: 0.6px;
     color: var(--netflix-red);
     text-decoration: none;
     text-shadow: 0 2px 10px rgba(229, 9, 20, 0.4);
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .nav-links {
     display: flex;
     align-items: center;
-    gap: 1.25rem;
+    gap: 0.95rem;
+    min-width: 0;
 }
 
 .nav-links a {
     color: #e5e5e5;
     text-decoration: none;
-    font-size: 0.9rem;
+    font-size: 0.87rem;
     font-weight: 500;
     transition: color 0.2s;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 0.35rem;
+    white-space: nowrap;
 }
 
 .nav-links a:hover,
@@ -102,8 +107,9 @@ body {
 .nav-right {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    flex-wrap: wrap;
+    gap: 0.6rem;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
 }
 
 /* ================= GLASSMORPHISM SELECT & SEARCH ================= */
@@ -113,9 +119,9 @@ body {
     -webkit-backdrop-filter: blur(12px);
     color: #ffffff;
     border: 1px solid var(--glass-border);
-    padding: 0.48rem 0.9rem;
+    padding: 0.44rem 0.72rem;
     border-radius: 6px;
-    font-size: 0.88rem;
+    font-size: 0.84rem;
     font-weight: 500;
     cursor: pointer;
     transition: all 0.25s ease;
@@ -141,7 +147,7 @@ body {
     -webkit-backdrop-filter: blur(12px);
     border: 1px solid var(--glass-border);
     border-radius: 6px;
-    padding: 0.25rem 0.4rem 0.25rem 0.75rem;
+    padding: 0.22rem 0.32rem 0.22rem 0.68rem;
     transition: border-color 0.25s ease, background 0.25s ease;
 }
 
@@ -154,6 +160,7 @@ body {
     font-size: 0.85rem;
     margin-right: 0.4rem;
     opacity: 0.8;
+    flex-shrink: 0;
 }
 
 .glass-search input {
@@ -161,24 +168,26 @@ body {
     border: none;
     outline: none;
     color: #fff;
-    font-size: 0.88rem;
-    width: 150px;
-    transition: width 0.3s ease;
+    font-size: 0.85rem;
+    width: 135px;
+    min-width: 0;
+    transition: width 0.25s ease;
 }
 
 .glass-search input:focus {
-    width: 210px;
+    width: 165px;
 }
 
 .glass-search button {
     background: var(--netflix-red);
     color: #fff;
     border: none;
-    padding: 0.35rem 0.75rem;
+    padding: 0.34rem 0.7rem;
     border-radius: 4px;
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
+    flex-shrink: 0;
     transition: background 0.2s;
 }
 
@@ -755,13 +764,14 @@ body {
     border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1320px) and (min-width: 769px) {
     .navbar {
-        padding: 0.65rem 3.5% 0.75rem;
-        background: linear-gradient(to bottom, rgba(0, 0, 0, 0.92) 45%, rgba(0, 0, 0, 0));
+        padding: 0.75rem 3%;
+        background: linear-gradient(to bottom, rgba(0, 0, 0, 0.92) 40%, rgba(0, 0, 0, 0));
     }
     .nav-container {
-        gap: 0.55rem;
+        flex-wrap: wrap;
+        gap: 0.65rem 1rem;
     }
     .nav-left,
     .nav-right {
@@ -769,34 +779,88 @@ body {
     }
     .navbar .logo {
         order: 1;
-        font-size: 1.35rem;
         margin-right: auto;
     }
     .glass-search {
         order: 2;
-        flex: 1 1 0;
-        max-width: 220px;
+        width: min(320px, 38vw);
+    }
+    .glass-search input,
+    .glass-search input:focus {
+        width: 100%;
+        flex: 1;
+    }
+    .auth-user-pill {
+        order: 3;
+    }
+    .nav-links {
+        order: 4;
+        flex: 1 1 auto;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+    }
+    .nav-links::-webkit-scrollbar {
+        display: none;
+    }
+    .transparent-dropdown-wrapper {
+        order: 5;
+        flex-shrink: 0;
+    }
+    .container {
+        padding-top: 8.2rem;
+    }
+    .detail-header {
+        padding-top: 8.2rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .navbar {
+        padding: 0.7rem 3.5% 0.8rem;
+        background: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 55%, rgba(0, 0, 0, 0));
+    }
+    .nav-container {
+        flex-wrap: wrap;
+        gap: 0.58rem;
+    }
+    .nav-left,
+    .nav-right {
+        display: contents;
+    }
+    /* Baris 1: Logo di kiri & Profil di kanan dengan ruang lega */
+    .navbar .logo {
+        order: 1;
+        font-size: 1.4rem;
+        margin-right: auto;
+    }
+    .auth-user-pill {
+        order: 2;
+        margin-left: 0;
+        flex-shrink: 0;
+    }
+    /* Baris 2: Kotak pencarian lebar penuh agar nyaman diketik di Android */
+    .glass-search {
+        order: 3;
+        flex: 1 0 100%;
+        width: 100%;
+        max-width: none;
         min-width: 0;
-        padding: 0.2rem 0.35rem 0.2rem 0.6rem;
+        padding: 0.28rem 0.35rem 0.28rem 0.75rem;
     }
     .glass-search input,
     .glass-search input:focus {
         width: 100%;
         min-width: 0;
         flex: 1;
-        font-size: 0.82rem;
+        font-size: 0.86rem;
     }
     .glass-search button {
-        padding: 0.3rem 0.55rem;
-        font-size: 0.76rem;
+        padding: 0.36rem 0.8rem;
+        font-size: 0.8rem;
         flex-shrink: 0;
     }
-    .account-menu-wrap,
-    .guest-login-btn {
-        order: 3;
-        margin-left: 0;
-        flex-shrink: 0;
-    }
+    /* Baris 3: Menu navigasi horizontal pill */
     .nav-links {
         order: 4;
         display: flex;
@@ -808,7 +872,7 @@ body {
         overscroll-behavior-x: contain;
         -webkit-overflow-scrolling: touch;
         scrollbar-width: none;
-        padding: 0.15rem 0;
+        padding: 0.1rem 0;
     }
     .nav-links::-webkit-scrollbar {
         display: none;
@@ -831,21 +895,22 @@ body {
         border-color: #ffffff;
         font-weight: 700;
     }
+    /* Baris 4: Filter Negara & Genre sejajar 2 kolom */
     .transparent-dropdown-wrapper {
         order: 5;
-        flex: 1 1 45%;
+        flex: 1 1 calc(50% - 0.35rem);
         min-width: 0;
     }
     .transparent-dropdown-wrapper .glass-select {
         width: 100%;
-        padding: 0.36rem 0.7rem;
+        padding: 0.4rem 0.75rem;
         border-radius: 999px;
         font-size: 0.8rem;
     }
     .hero-billboard {
         height: auto;
-        min-height: 72vh;
-        padding: 9rem 4% 4.5rem;
+        min-height: 76vh;
+        padding: 12.2rem 4% 4.5rem;
         align-items: flex-end;
     }
     .hero-content {
@@ -858,10 +923,10 @@ body {
         display: none;
     }
     .container {
-        padding: 9.5rem 4% 2.5rem 4%;
+        padding: 12.5rem 4% 2.5rem 4%;
     }
     .detail-header {
-        padding: 9.5rem 4% 3rem 4%;
+        padding: 12.5rem 4% 3rem 4%;
     }
     .movie-grid {
         grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -870,10 +935,10 @@ body {
 }
 @media (max-width: 420px) {
     .navbar .logo {
-        font-size: 1.2rem;
+        font-size: 1.25rem;
     }
-    .search-icon {
-        display: none;
+    .auth-user-name {
+        max-width: 105px;
     }
 }
 
@@ -1576,18 +1641,20 @@ body { overscroll-behavior-y: contain; }
 .auth-user-pill {
     display: inline-flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    white-space: nowrap;
     background: rgba(255, 255, 255, 0.08);
     border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 999px;
-    padding: 0.26rem 0.35rem 0.26rem 0.75rem;
+    padding: 0.24rem 0.32rem 0.24rem 0.72rem;
 }
 
 .auth-user-name {
     font-size: 0.82rem;
     font-weight: 600;
     color: #f1f1f1;
-    max-width: 130px;
+    max-width: 120px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1598,10 +1665,11 @@ body { overscroll-behavior-y: contain; }
     color: #fff;
     border: 0;
     border-radius: 999px;
-    padding: 0.3rem 0.7rem;
+    padding: 0.3rem 0.68rem;
     font-size: 0.76rem;
     font-weight: 700;
     cursor: pointer;
+    flex-shrink: 0;
     transition: background 0.2s;
 }
 
@@ -1614,7 +1682,7 @@ body { overscroll-behavior-y: contain; }
         padding: 1.5rem 1.25rem;
     }
     .auth-user-name {
-        max-width: 85px;
+        max-width: 130px;
     }
 }
 
