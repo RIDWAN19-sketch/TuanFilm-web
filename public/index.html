@@ -123,8 +123,9 @@
                     <button id="search-btn" title="Cari">Cari</button>
                 </div>
 
-                <!-- Akun Pengguna & Keluar -->
+                <!-- Akun Pengguna, Info Langganan & Keluar -->
                 <div class="auth-user-pill" id="auth-user-pill" hidden>
+                    <button type="button" class="auth-sub-badge-btn" id="nav-sub-btn" title="Info Langganan Rp 30.000/Bulan (QRIS)">💎</button>
                     <span class="auth-user-name" id="auth-user-name"></span>
                     <button type="button" class="auth-logout-btn" id="auth-logout-btn" title="Keluar dari akun">Keluar</button>
                 </div>
@@ -175,6 +176,52 @@
         <p>© 2026 <strong>TuanFilm</strong> — Kumpulan Film & Streaming Modern. Data film didukung oleh TMDB.</p>
     </footer>
 
+    </div>
+
+    <!-- Pop-up Wajib Langganan 1 Bulan Rp 30.000 via QRIS -->
+    <div id="subscription-modal" class="sub-modal" hidden>
+        <div class="sub-modal-backdrop" id="sub-modal-backdrop"></div>
+        <div class="sub-modal-box" role="dialog" aria-modal="true" aria-labelledby="sub-modal-title">
+            <button type="button" class="sub-close-btn" id="sub-close-btn" aria-label="Tutup pop-up">✕</button>
+
+            <div class="sub-header">
+                <span class="sub-pill">💎 PAKET WAJIB LANGGANAN</span>
+                <h2 id="sub-modal-title">Akses Penuh TuanFilm — 1 Bulan</h2>
+                <div class="sub-price-tag">
+                    <span class="sub-price">Rp 30.000</span>
+                    <span class="sub-period">/ 30 Hari</span>
+                </div>
+                <p class="sub-benefit">Tonton semua Film, Series Drama, &amp; TV Langsung tanpa batas.</p>
+            </div>
+
+            <div id="sub-status-banner" class="sub-status-banner" hidden></div>
+
+            <div class="sub-qris-card">
+                <img id="sub-qris-img" src="/qris-rdwn.jpg" alt="QRIS RDWN">
+                <div class="sub-qris-meta">
+                    <strong id="sub-merchant-name">RDWN</strong>
+                    <span id="sub-nmid">NMID: ID1026538863709</span>
+                </div>
+            </div>
+
+            <ol class="sub-steps">
+                <li>Buka aplikasi <strong>DANA, GoPay, OVO, LinkAja,</strong> atau Mobile Banking.</li>
+                <li>Scan QRIS di atas dan bayar tepat sebesar <strong>Rp 30.000</strong>.</li>
+                <li>Simpan bukti transfer lalu konfirmasi ke Admin untuk aktivasi/perpanjangan 1 bulan.</li>
+            </ol>
+
+            <div id="sub-confirm-note" class="sub-confirm-note" hidden></div>
+
+            <div class="sub-actions">
+                <a class="sub-btn-secondary" href="/qris-rdwn.jpg" download="QRIS-TuanFilm-RDWN-30rb.jpg">⬇ Simpan QRIS</a>
+                <button type="button" class="sub-btn-primary" id="sub-confirm-btn">💬 Konfirmasi Bayar</button>
+            </div>
+
+            <div class="sub-footer-actions">
+                <button type="button" class="sub-btn-continue" id="sub-continue-btn">Lanjut Menonton →</button>
+                <button type="button" class="sub-btn-logout" id="sub-logout-btn" hidden>Keluar / Ganti Akun</button>
+            </div>
+        </div>
     </div>
 
     <!-- Toast Notification -->
