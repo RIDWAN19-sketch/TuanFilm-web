@@ -2,6 +2,7 @@ const express = require('express');
 const path = require('path');
 const cors = require('cors');
 const {
+  isProdEnv,
   requireAuth,
   handleLogin,
   handleLogout,
@@ -9,69 +10,257 @@ const {
   handleSubscriptionInfo
 } = require('./lib/auth');
 
-const app  = express();
+const app = express();
 const PORT = process.env.PORT || 3000;
+const IS_PROD = isProdEnv();
 
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
-app.use(cors());
-app.use(express.json());
 
-// Security Headers & Cache Control
-const IS_PROD = process.env.NODE_ENV === 'production';
+// Strict CORS: same-origin + optional ALLOWED_ORIGINS allowlist
+const allowedOrigins = new Set(
+  String(process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map(o => o.trim())
+    .filter(Boolean)
+);
 
+app.use(cors({
+  origin(origin, callback) {
+    // Allow same-origin / server-to-server requests without Origin header
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.has(origin)) return callback(null, true);
+    if (!IS_PROD && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
+  credentials: true
+}));
+
+app.use(express.json({ limit: '64kb' }));
+
+// Security Headers
 app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader(
+    'Content-Security-Policy',
+    [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'self'",
+      "script-src 'self' https://cdn.jsdelivr.net",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com data:",
+      "img-src 'self' https: data: blob:",
+      "media-src 'self' https: http: blob:",
+      "connect-src 'self' https: http:",
+      "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://vidlink.pro https://multiembed.mov https://embedwave.cc https://www.vidcore.org https://vidsrc.sh https://vidfast.vc https://www.2embed.cc https://autoembed.me"
+    ].join('; ')
+  );
+  if (IS_PROD) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   next();
 });
 
 app.use('/api', (req, res, next) => {
-  // Semua endpoint API terproteksi auth atau endpoint auth tidak boleh di-cache publik oleh CDN
   res.setHeader('Cache-Control', 'private, no-store');
   next();
 });
 
-/* ================= ROUTES AUTENTIKASI & LANGGANAN (MODEL 1) ================= */
+/* ================= HELPER CACHE & VALIDASI ================= */
+class TTLCache {
+  constructor(maxEntries = 300) {
+    this.maxEntries = maxEntries;
+    this.store = new Map();
+  }
+
+  get(key) {
+    const entry = this.store.get(key);
+    if (!entry) return undefined;
+    if (Date.now() > entry.expiresAt) {
+      this.store.delete(key);
+      return undefined;
+    }
+    // Refresh recency
+    this.store.delete(key);
+    this.store.set(key, entry);
+    return entry.value;
+  }
+
+  set(key, value, ttlMs) {
+    if (this.store.has(key)) this.store.delete(key);
+    this.store.set(key, { value, expiresAt: Date.now() + ttlMs });
+    while (this.store.size > this.maxEntries) {
+      const oldest = this.store.keys().next().value;
+      if (oldest === undefined) break;
+      this.store.delete(oldest);
+    }
+  }
+}
+
+const tmdbCache = new TTLCache(400);
+const iptvCache = new TTLCache(80);
+const TMDB_CACHE_TTL_MS = 5 * 60 * 1000;
+const IPTV_COUNTRIES_TTL_MS = 60 * 60 * 1000;
+const IPTV_CHANNELS_TTL_MS = 15 * 60 * 1000;
+
+function parsePositiveInt(raw, fallback = null, max = 100000000) {
+  const str = String(raw ?? '').trim();
+  if (!/^\d+$/.test(str)) return fallback;
+  const num = Number.parseInt(str, 10);
+  if (!Number.isSafeInteger(num) || num < 1 || num > max) return fallback;
+  return num;
+}
+
+function parsePage(raw) {
+  return Math.min(parsePositiveInt(raw, 1, 500) || 1, 500);
+}
+
+function parseYear(raw) {
+  const str = String(raw ?? '').trim();
+  if (!/^\d{4}$/.test(str)) return null;
+  const year = Number.parseInt(str, 10);
+  const maxYear = new Date().getFullYear() + 2;
+  return year >= 1900 && year <= maxYear ? year : null;
+}
+
+function parseMinRating(raw) {
+  const str = String(raw ?? '').trim();
+  if (!str) return null;
+  const num = Number.parseFloat(str);
+  if (!Number.isFinite(num) || num < 0 || num > 10) return null;
+  return num;
+}
+
+function parseGenreParam(raw) {
+  const str = String(raw ?? '').trim();
+  return /^\d+(,\d+)*$/.test(str) ? str : '';
+}
+
+function parseCountryParam(raw) {
+  const str = String(raw ?? '').trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(str) ? str : '';
+}
+
+function parseSearchQuery(raw) {
+  return String(raw ?? '').trim().slice(0, 100);
+}
+
+const ALLOWED_MOVIE_SORTS = new Set([
+  'popularity.desc',
+  'vote_average.desc',
+  'primary_release_date.desc',
+  'primary_release_date.asc',
+  'revenue.desc'
+]);
+
+const ALLOWED_TV_SORTS = new Set([
+  'popularity.desc',
+  'vote_average.desc',
+  'first_air_date.desc',
+  'first_air_date.asc'
+]);
+
+function resolveSortBy(raw, mediaType = 'movie') {
+  const candidate = String(raw ?? '').trim();
+  if (mediaType === 'tv') {
+    if (candidate === 'primary_release_date.desc') return 'first_air_date.desc';
+    if (candidate === 'primary_release_date.asc') return 'first_air_date.asc';
+    return ALLOWED_TV_SORTS.has(candidate) ? candidate : 'popularity.desc';
+  }
+  return ALLOWED_MOVIE_SORTS.has(candidate) ? candidate : 'popularity.desc';
+}
+
+/* ================= HEALTH CHECK ================= */
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    env: IS_PROD ? 'production' : 'development',
+    tmdbConfigured: Boolean(String(process.env.TMDB_KEY || '').trim()),
+    uptimeSeconds: Math.floor(process.uptime())
+  });
+});
+
+/* ================= ROUTES AUTENTIKASI & LANGGANAN ================= */
 app.post('/api/auth/login', handleLogin);
 app.post('/api/auth/logout', handleLogout);
 app.get('/api/auth/me', handleMe);
 app.get('/api/subscription/info', handleSubscriptionInfo);
 
-// Wajib login untuk seluruh fitur API film, series, pencarian, dan TV langsung
-app.use(['/api/movies', '/api/tv', '/api/search', '/api/live-tv'], requireAuth);
+// Wajib login & langganan aktif untuk seluruh fitur katalog & TV langsung
+app.use(['/api/movies', '/api/tv', '/api/search', '/api/live-tv', '/api/person'], requireAuth);
 
-// TMDB API Config (prioritaskan Environment Variable di Vercel)
-const TMDB_KEY  = process.env.TMDB_KEY || '4f599baa15d072c9de346b2816a131b8';
+// TMDB API Config (wajib disetel melalui Environment Variable)
 const TMDB_BASE = 'https://api.tmdb.org/3';
 const IPTV_COUNTRIES_URL = 'https://iptv-org.github.io/api/countries.json';
 const IPTV_COUNTRY_M3U_BASE = 'https://iptv-org.github.io/iptv/countries';
 
-async function fetchTMDB(endpoint, query = {}) {
+function getTmdbKey() {
+  return String(process.env.TMDB_KEY || '').trim();
+}
+
+if (!getTmdbKey()) {
+  console.warn('[TMDB] TMDB_KEY belum disetel di environment variable. Endpoint katalog film/serial akan mengembalikan HTTP 503 sampai TMDB_KEY diisi.');
+}
+
+async function fetchTMDB(endpoint, query = {}, ttlMs = TMDB_CACHE_TTL_MS) {
+  const apiKey = getTmdbKey();
+  if (!apiKey) {
+    const err = new Error('TMDB_KEY belum dikonfigurasi di server.');
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const cleanEntries = Object.entries({ language: 'id-ID', ...query })
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .sort(([a], [b]) => a.localeCompare(b));
+
+  const cacheKey = `${endpoint}?${cleanEntries.map(([k, v]) => `${k}=${v}`).join('&')}`;
+  if (ttlMs > 0) {
+    const cached = tmdbCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+  }
+
+  const params = new URLSearchParams({ api_key: apiKey });
+  for (const [k, v] of cleanEntries) params.set(k, String(v));
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
+
   try {
-    const params = new URLSearchParams({
-      api_key: TMDB_KEY,
-      language: 'id-ID',
-      ...query
-    });
-    
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
-
     const response = await fetch(`${TMDB_BASE}${endpoint}?${params}`, { signal: controller.signal });
-    clearTimeout(timeoutId);
-
-    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-    return await response.json();
+    if (!response.ok) {
+      const err = new Error(`HTTP error! status: ${response.status}`);
+      err.statusCode = response.status === 404 ? 404 : 502;
+      throw err;
+    }
+    const data = await response.json();
+    if (ttlMs > 0) tmdbCache.set(cacheKey, data, ttlMs);
+    return data;
   } catch (error) {
     console.error(`[TMDB Error] ${endpoint}:`, error.message);
     throw error;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
-// Routes API
+function sendRouteError(res, err, fallbackMsg) {
+  const status = err?.statusCode === 503 ? 503 : err?.statusCode === 404 ? 404 : 500;
+  res.status(status).json({ error: status === 503 ? err.message : fallbackMsg });
+}
+
+/* ================= ROUTES FILM ================= */
 app.get('/api/movies/home', async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
+    const page = parsePage(req.query.page);
     const [trending, pop, now, top, up, idMovies, krMovies] = await Promise.all([
       fetchTMDB('/trending/movie/week', { page }),
       fetchTMDB('/movie/popular', { page }),
@@ -81,7 +270,7 @@ app.get('/api/movies/home', async (req, res) => {
       fetchTMDB('/discover/movie', { with_origin_country: 'ID', sort_by: 'popularity.desc', page }),
       fetchTMDB('/discover/movie', { with_origin_country: 'KR', sort_by: 'popularity.desc', page })
     ]);
-    
+
     const filterPoster = (arr) => (arr?.results || []).filter(m => m.poster_path);
 
     res.json({
@@ -96,90 +285,109 @@ app.get('/api/movies/home', async (req, res) => {
         korea: filterPoster(krMovies)
       }
     });
-  } catch (e) { 
-    res.status(500).json({ error: 'Gagal memuat film home' }); 
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memuat film home');
   }
 });
 
 app.get('/api/movies/popular', async (req, res) => {
   try {
-    const data = await fetchTMDB('/movie/popular', { page: req.query.page || 1 });
-    res.json(data);
-  } catch (e) { res.status(500).json({ error: 'Gagal memuat film populer' }); }
+    res.json(await fetchTMDB('/movie/popular', { page: parsePage(req.query.page) }));
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memuat film populer');
+  }
 });
 
 app.get('/api/movies/now-playing', async (req, res) => {
   try {
-    const data = await fetchTMDB('/movie/now_playing', { page: req.query.page || 1 });
-    res.json(data);
-  } catch (e) { res.status(500).json({ error: 'Gagal memuat film sedang tayang' }); }
+    res.json(await fetchTMDB('/movie/now_playing', { page: parsePage(req.query.page) }));
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memuat film sedang tayang');
+  }
 });
 
 app.get('/api/movies/top-rated', async (req, res) => {
   try {
-    const data = await fetchTMDB('/movie/top_rated', { page: req.query.page || 1 });
-    res.json(data);
-  } catch (e) { res.status(500).json({ error: 'Gagal memuat film top rated' }); }
+    res.json(await fetchTMDB('/movie/top_rated', { page: parsePage(req.query.page) }));
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memuat film top rated');
+  }
 });
 
 app.get('/api/movies/upcoming', async (req, res) => {
   try {
-    const data = await fetchTMDB('/movie/upcoming', { page: req.query.page || 1 });
-    res.json(data);
-  } catch (e) { res.status(500).json({ error: 'Gagal memuat film segera tayang' }); }
+    res.json(await fetchTMDB('/movie/upcoming', { page: parsePage(req.query.page) }));
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memuat film segera tayang');
+  }
 });
 
 app.get('/api/movies/search', async (req, res) => {
+  const q = parseSearchQuery(req.query.q);
+  if (!q) return res.json({ page: 1, total_pages: 1, total_results: 0, results: [] });
   try {
-    const data = await fetchTMDB('/search/movie', { 
-      query: req.query.q, 
-      page: req.query.page || 1,
+    res.json(await fetchTMDB('/search/movie', {
+      query: q,
+      page: parsePage(req.query.page),
       include_adult: false
-    });
-    res.json(data);
-  } catch (e) { res.status(500).json({ error: 'Gagal mencari film' }); }
+    }));
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal mencari film');
+  }
 });
 
 app.get('/api/movies/discover', async (req, res) => {
   try {
+    const sortBy = resolveSortBy(req.query.sort_by, 'movie');
     const params = {
-      page: req.query.page || 1,
-      sort_by: 'popularity.desc'
+      page: parsePage(req.query.page),
+      sort_by: sortBy,
+      include_adult: false
     };
-    if (req.query.genre) params.with_genres = req.query.genre;
-    if (req.query.country) params.with_origin_country = String(req.query.country).toUpperCase();
+    const genre = parseGenreParam(req.query.genre);
+    const country = parseCountryParam(req.query.country);
+    const year = parseYear(req.query.year);
+    const minRating = parseMinRating(req.query.min_rating);
 
-    const data = await fetchTMDB('/discover/movie', params);
-    res.json(data);
-  } catch (e) { res.status(500).json({ error: 'Gagal filter film' }); }
+    if (genre) params.with_genres = genre;
+    if (country) params.with_origin_country = country;
+    if (year) params.primary_release_year = year;
+    if (minRating !== null) params['vote_average.gte'] = minRating;
+    if (sortBy === 'vote_average.desc') params['vote_count.gte'] = 100;
+
+    res.json(await fetchTMDB('/discover/movie', params));
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal filter film');
+  }
 });
 
-// Filter Film Berdasarkan Negara (mendukung filter genre opsional)
 app.get('/api/movies/country/:code', async (req, res) => {
+  const code = parseCountryParam(req.params.code);
+  if (!code) return res.status(400).json({ error: 'Kode negara tidak valid' });
   try {
-    const { code } = req.params;
     const params = {
-      with_origin_country: code.toUpperCase(),
-      page: req.query.page || 1,
-      sort_by: 'popularity.desc'
+      with_origin_country: code,
+      page: parsePage(req.query.page),
+      sort_by: resolveSortBy(req.query.sort_by, 'movie'),
+      include_adult: false
     };
-    if (req.query.genre) params.with_genres = req.query.genre;
+    const genre = parseGenreParam(req.query.genre);
+    if (genre) params.with_genres = genre;
 
-    const data = await fetchTMDB('/discover/movie', params);
-    res.json(data);
+    res.json(await fetchTMDB('/discover/movie', params));
   } catch (e) {
-    res.status(500).json({ error: 'Gagal memuat film berdasarkan negara' });
+    sendRouteError(res, e, 'Gagal memuat film berdasarkan negara');
   }
 });
 
 const TV_GENRE_MAP = {
-  '28': '10759',   // Action -> Action & Adventure
-  '12': '10759',   // Adventure -> Action & Adventure
-  '14': '10765',   // Fantasy -> Sci-Fi & Fantasy
-  '878': '10765',  // Sci-Fi -> Sci-Fi & Fantasy
-  '27': '9648',    // Horror -> Mystery
-  '53': '80,9648', // Thriller -> Crime / Mystery
-  '10749': '18'    // Romance -> Drama
+  '28': '10759',
+  '12': '10759',
+  '14': '10765',
+  '878': '10765',
+  '27': '9648',
+  '53': '80,9648',
+  '10749': '18'
 };
 
 function mapTvGenre(genre) {
@@ -189,7 +397,7 @@ function mapTvGenre(genre) {
 
 async function fetchTrailerKey(mediaType, id) {
   const pickYouTubeTrailer = (results = []) => {
-    const yt = results.filter(v => v.site === 'YouTube' && v.key);
+    const yt = results.filter(v => v.site === 'YouTube' && /^[a-zA-Z0-9_-]{6,20}$/.test(String(v.key || '')));
     return (
       yt.find(v => v.type === 'Trailer' && v.official) ||
       yt.find(v => v.type === 'Trailer') ||
@@ -214,7 +422,7 @@ async function fetchTrailerKey(mediaType, id) {
 
 async function fetchImdbId(mediaType, id) {
   try {
-    const data = await fetchTMDB(`/${mediaType}/${encodeURIComponent(id)}/external_ids`);
+    const data = await fetchTMDB(`/${mediaType}/${id}/external_ids`);
     const imdbId = typeof data?.imdb_id === 'string' ? data.imdb_id.trim() : '';
     return /^tt\d+$/i.test(imdbId) ? imdbId : null;
   } catch {
@@ -224,8 +432,8 @@ async function fetchImdbId(mediaType, id) {
 
 function buildEmbedSources(mediaType, id, season = 1, episode = 1, imdbId = null) {
   const safeId = encodeURIComponent(String(id).trim());
-  const safeSeason = Math.max(1, parseInt(season, 10) || 1);
-  const safeEpisode = Math.max(1, parseInt(episode, 10) || 1);
+  const safeSeason = Math.max(1, parsePositiveInt(season, 1, 500) || 1);
+  const safeEpisode = Math.max(1, parsePositiveInt(episode, 1, 2000) || 1);
   const validImdb = typeof imdbId === 'string' && /^tt\d+$/i.test(imdbId.trim()) ? imdbId.trim() : null;
 
   const tmdbSources = mediaType === 'tv'
@@ -270,8 +478,9 @@ function buildEmbedSources(mediaType, id, season = 1, episode = 1, imdbId = null
 }
 
 app.get('/api/movies/detail/:id', async (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: 'ID film tidak valid' });
   try {
-    const { id } = req.params;
     const [detail, recommendations, trailerKey] = await Promise.all([
       fetchTMDB(`/movie/${id}`),
       fetchTMDB(`/movie/${id}/recommendations`),
@@ -283,19 +492,31 @@ app.get('/api/movies/detail/:id', async (req, res) => {
       trailerKey,
       recommendations: (recommendations.results || []).filter(m => m.poster_path).slice(0, 12)
     });
-  } catch (e) { res.status(500).json({ error: 'Gagal memuat detail film' }); }
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memuat detail film');
+  }
 });
 
 app.get('/api/movies/credits/:id', async (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: 'ID film tidak valid' });
   try {
-    const { id } = req.params;
-    const data = await fetchTMDB(`/movie/${id}/credits`);
-    res.json(data);
-  } catch (e) { res.status(500).json({ error: 'Gagal memuat data pemeran' }); }
+    res.json(await fetchTMDB(`/movie/${id}/credits`));
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memuat data pemeran');
+  }
+});
+
+app.get('/api/movies/trailer/:id', async (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: 'ID film tidak valid' });
+  const trailerKey = await fetchTrailerKey('movie', id);
+  res.json({ id, media_type: 'movie', trailerKey });
 });
 
 app.get('/api/movies/play/:id', async (req, res) => {
-  const { id } = req.params;
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: 'ID film tidak valid' });
   const imdbId = await fetchImdbId('movie', id);
   res.json({
     id,
@@ -308,7 +529,7 @@ app.get('/api/movies/play/:id', async (req, res) => {
 /* ================= ROUTES SERIAL TV / DRAMA ================= */
 app.get('/api/tv/home', async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
+    const page = parsePage(req.query.page);
     const [trending, pop, onAir, top, krTv, jpTv, idTv] = await Promise.all([
       fetchTMDB('/trending/tv/week', { page }),
       fetchTMDB('/tv/popular', { page }),
@@ -336,48 +557,67 @@ app.get('/api/tv/home', async (req, res) => {
       }
     });
   } catch (e) {
-    res.status(500).json({ error: 'Gagal memuat katalog serial TV' });
+    sendRouteError(res, e, 'Gagal memuat katalog serial TV');
   }
 });
 
 app.get('/api/tv/popular', async (req, res) => {
   try {
-    const data = await fetchTMDB('/tv/popular', { page: req.query.page || 1 });
+    const data = await fetchTMDB('/tv/popular', { page: parsePage(req.query.page) });
     res.json({ ...data, results: (data.results || []).map(s => ({ ...s, media_type: 'tv' })) });
-  } catch (e) { res.status(500).json({ error: 'Gagal memuat serial populer' }); }
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memuat serial populer');
+  }
 });
 
 app.get('/api/tv/on-the-air', async (req, res) => {
   try {
-    const data = await fetchTMDB('/tv/on_the_air', { page: req.query.page || 1 });
+    const data = await fetchTMDB('/tv/on_the_air', { page: parsePage(req.query.page) });
     res.json({ ...data, results: (data.results || []).map(s => ({ ...s, media_type: 'tv' })) });
-  } catch (e) { res.status(500).json({ error: 'Gagal memuat serial sedang tayang' }); }
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memuat serial sedang tayang');
+  }
 });
 
 app.get('/api/tv/top-rated', async (req, res) => {
   try {
-    const data = await fetchTMDB('/tv/top_rated', { page: req.query.page || 1 });
+    const data = await fetchTMDB('/tv/top_rated', { page: parsePage(req.query.page) });
     res.json({ ...data, results: (data.results || []).map(s => ({ ...s, media_type: 'tv' })) });
-  } catch (e) { res.status(500).json({ error: 'Gagal memuat serial rating tinggi' }); }
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memuat serial rating tinggi');
+  }
 });
 
 app.get('/api/tv/discover', async (req, res) => {
   try {
+    const sortBy = resolveSortBy(req.query.sort_by, 'tv');
     const params = {
-      page: req.query.page || 1,
-      sort_by: 'popularity.desc'
+      page: parsePage(req.query.page),
+      sort_by: sortBy,
+      include_adult: false
     };
-    if (req.query.genre) params.with_genres = mapTvGenre(req.query.genre);
-    if (req.query.country) params.with_origin_country = String(req.query.country).toUpperCase();
+    const genre = parseGenreParam(req.query.genre);
+    const country = parseCountryParam(req.query.country);
+    const year = parseYear(req.query.year);
+    const minRating = parseMinRating(req.query.min_rating);
+
+    if (genre) params.with_genres = mapTvGenre(genre);
+    if (country) params.with_origin_country = country;
+    if (year) params.first_air_date_year = year;
+    if (minRating !== null) params['vote_average.gte'] = minRating;
+    if (sortBy === 'vote_average.desc') params['vote_count.gte'] = 50;
 
     const data = await fetchTMDB('/discover/tv', params);
     res.json({ ...data, results: (data.results || []).map(s => ({ ...s, media_type: 'tv' })) });
-  } catch (e) { res.status(500).json({ error: 'Gagal filter serial TV' }); }
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal filter serial TV');
+  }
 });
 
 app.get('/api/tv/detail/:id', async (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: 'ID serial tidak valid' });
   try {
-    const { id } = req.params;
     const [detail, recommendations, trailerKey] = await Promise.all([
       fetchTMDB(`/tv/${id}`),
       fetchTMDB(`/tv/${id}/recommendations`),
@@ -392,51 +632,108 @@ app.get('/api/tv/detail/:id', async (req, res) => {
         .slice(0, 12)
         .map(s => ({ ...s, media_type: 'tv' }))
     });
-  } catch (e) { res.status(500).json({ error: 'Gagal memuat detail serial TV' }); }
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memuat detail serial TV');
+  }
 });
 
 app.get('/api/tv/credits/:id', async (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: 'ID serial tidak valid' });
   try {
-    const { id } = req.params;
-    const data = await fetchTMDB(`/tv/${id}/credits`);
-    res.json(data);
-  } catch (e) { res.status(500).json({ error: 'Gagal memuat data pemeran serial' }); }
+    res.json(await fetchTMDB(`/tv/${id}/credits`));
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memuat data pemeran serial');
+  }
+});
+
+app.get('/api/tv/trailer/:id', async (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: 'ID serial tidak valid' });
+  const trailerKey = await fetchTrailerKey('tv', id);
+  res.json({ id, media_type: 'tv', trailerKey });
 });
 
 app.get('/api/tv/season/:id/:season', async (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  const season = parsePositiveInt(req.params.season, null, 500);
+  if (!id || !season) return res.status(400).json({ error: 'ID serial atau nomor season tidak valid' });
   try {
-    const { id, season } = req.params;
-    const data = await fetchTMDB(`/tv/${id}/season/${season}`);
-    res.json(data);
-  } catch (e) { res.status(500).json({ error: 'Gagal memuat daftar episode' }); }
+    res.json(await fetchTMDB(`/tv/${id}/season/${season}`));
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memuat daftar episode');
+  }
 });
 
 app.get('/api/tv/play/:id/:season/:episode', async (req, res) => {
-  const { id, season, episode } = req.params;
+  const id = parsePositiveInt(req.params.id);
+  const season = parsePositiveInt(req.params.season, null, 500);
+  const episode = parsePositiveInt(req.params.episode, null, 2000);
+  if (!id || !season || !episode) {
+    return res.status(400).json({ error: 'Parameter pemutaran serial tidak valid' });
+  }
   const imdbId = await fetchImdbId('tv', id);
   res.json({
     id,
     imdb_id: imdbId,
-    season: Number(season) || 1,
-    episode: Number(episode) || 1,
+    season,
+    episode,
     media_type: 'tv',
     sources: buildEmbedSources('tv', id, season, episode, imdbId)
   });
 });
 
+/* ================= PROFIL & FILMOGRAFI PEMERAN ================= */
+app.get('/api/person/:id', async (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: 'ID pemeran tidak valid' });
+  try {
+    const [person, credits] = await Promise.all([
+      fetchTMDB(`/person/${id}`),
+      fetchTMDB(`/person/${id}/combined_credits`)
+    ]);
+    const unique = new Map();
+    for (const item of (credits?.cast || [])) {
+      if ((item.media_type !== 'movie' && item.media_type !== 'tv') || !item.poster_path) continue;
+      const key = `${item.media_type}:${item.id}`;
+      if (!unique.has(key)) unique.set(key, item);
+    }
+    const filmography = Array.from(unique.values())
+      .sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
+      .slice(0, 36);
+
+    res.json({
+      id: person.id,
+      name: person.name,
+      profile_path: person.profile_path,
+      biography: person.biography,
+      birthday: person.birthday,
+      place_of_birth: person.place_of_birth,
+      known_for_department: person.known_for_department,
+      filmography
+    });
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memuat profil pemeran');
+  }
+});
+
 /* ================= PENCARIAN MULTI (FILM + SERIAL TV) ================= */
 app.get('/api/search/multi', async (req, res) => {
+  const q = parseSearchQuery(req.query.q);
+  if (!q) return res.json({ page: 1, total_pages: 1, total_results: 0, results: [] });
   try {
     const data = await fetchTMDB('/search/multi', {
-      query: req.query.q,
-      page: req.query.page || 1,
+      query: q,
+      page: parsePage(req.query.page),
       include_adult: false
     });
     const results = (data.results || []).filter(
       item => (item.media_type === 'movie' || item.media_type === 'tv') && item.poster_path
     );
     res.json({ ...data, results });
-  } catch (e) { res.status(500).json({ error: 'Gagal mencari film & serial' }); }
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal mencari film & serial');
+  }
 });
 
 /* ================= SIARAN TV LANGSUNG (IPTV-ORG SELURUH NEGARA) ================= */
@@ -500,12 +797,17 @@ function parseM3U(content, httpsOnly = true) {
 
 app.get('/api/live-tv/countries', async (req, res) => {
   try {
+    const cached = iptvCache.get('countries');
+    if (cached) return res.json(cached);
+
     const response = await fetchWithTimeout(IPTV_COUNTRIES_URL, 8000);
     const countries = await response.json();
     const list = (Array.isArray(countries) ? countries : [])
       .filter(c => c.code && c.name)
       .sort((a, b) => a.name.localeCompare(b.name));
-    res.json({ countries: list });
+    const payload = { countries: list };
+    iptvCache.set('countries', payload, IPTV_COUNTRIES_TTL_MS);
+    res.json(payload);
   } catch (e) {
     console.error('[LiveTV Countries Error]:', e.message);
     res.status(500).json({ error: 'Gagal memuat daftar negara siaran TV' });
@@ -627,11 +929,14 @@ function sortChannelsByPopularity(channels, country) {
 
 app.get('/api/live-tv/channels', async (req, res) => {
   try {
-    const country = String(req.query.country || 'ID').trim().toUpperCase();
-    if (!/^[A-Z]{2}$/.test(country)) {
+    const country = parseCountryParam(req.query.country || 'ID');
+    if (!country) {
       return res.status(400).json({ error: 'Kode negara tidak valid' });
     }
     const httpsOnly = req.query.protocol !== 'all';
+    const cacheKey = `channels:${country}:${httpsOnly ? 'https' : 'all'}`;
+    const cached = iptvCache.get(cacheKey);
+    if (cached) return res.json(cached);
 
     const response = await fetchWithTimeout(`${IPTV_COUNTRY_M3U_BASE}/${country.toLowerCase()}.m3u`, 9000);
     const text = await response.text();
@@ -639,12 +944,14 @@ app.get('/api/live-tv/channels', async (req, res) => {
     const channels = sortChannelsByPopularity(parsedChannels, country);
     const categories = Array.from(new Set(channels.map(c => c.category))).sort();
 
-    res.json({
+    const payload = {
       country,
       total: channels.length,
       categories,
       channels
-    });
+    };
+    iptvCache.set(cacheKey, payload, IPTV_CHANNELS_TTL_MS);
+    res.json(payload);
   } catch (e) {
     console.error('[LiveTV Channels Error]:', e.message);
     res.status(500).json({ error: 'Gagal memuat saluran TV untuk negara ini' });
