@@ -1,10 +1,12 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>TuanFilm - Streaming Film, Series & TV Langsung</title>
-    <meta name="description" content="Tonton film, serial drama, trailer resmi, dan siaran TV langsung dari berbagai negara di TuanFilm.">
+    <meta name="description"
+        content="Tonton film, serial drama, trailer resmi, dan siaran TV langsung dari berbagai negara di TuanFilm.">
     <meta name="theme-color" content="#141414">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,11 +16,13 @@
     <meta property="og:site_name" content="TuanFilm">
     <meta property="og:locale" content="id_ID">
     <meta property="og:title" content="TuanFilm - Streaming Film, Series & TV Langsung">
-    <meta property="og:description" content="Katalog film, serial TV/drama, dan siaran TV langsung dari seluruh negara.">
+    <meta property="og:description"
+        content="Katalog film, serial TV/drama, dan siaran TV langsung dari seluruh negara.">
     <meta property="og:image" content="/icons/icon.svg">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="TuanFilm - Streaming Film, Series & TV Langsung">
-    <meta name="twitter:description" content="Tonton film, serial drama, trailer resmi, dan siaran TV langsung dari berbagai negara di TuanFilm.">
+    <meta name="twitter:description"
+        content="Tonton film, serial drama, trailer resmi, dan siaran TV langsung dari berbagai negara di TuanFilm.">
     <meta name="twitter:image" content="/icons/icon.svg">
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
@@ -28,6 +32,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/style.css">
 </head>
+
 <body>
     <!-- Gerbang Wajib Login -->
     <section id="auth-gate" class="auth-gate">
@@ -49,16 +54,20 @@
                 <form id="auth-login-form" class="auth-form" autocomplete="on">
                     <div class="auth-field">
                         <label for="login-username">Username</label>
-                        <input id="login-username" type="text" required maxlength="64" placeholder="Masukkan username" autocomplete="username">
+                        <input id="login-username" type="text" required maxlength="64" placeholder="Masukkan username"
+                            autocomplete="username">
                     </div>
                     <div class="auth-field">
                         <label for="login-password">Password</label>
                         <div class="auth-password-wrap">
-                            <input id="login-password" type="password" required maxlength="256" placeholder="Masukkan password" autocomplete="current-password">
-                            <button type="button" class="auth-eye-btn" data-toggle-pw="login-password" aria-label="Tampilkan password">👁</button>
+                            <input id="login-password" type="password" required maxlength="256"
+                                placeholder="Masukkan password" autocomplete="current-password">
+                            <button type="button" class="auth-eye-btn" data-toggle-pw="login-password"
+                                aria-label="Tampilkan password">👁</button>
                         </div>
                     </div>
-                    <button type="submit" class="auth-submit-btn" id="login-submit-btn">Masuk &amp; Tonton Sekarang</button>
+                    <button type="submit" class="auth-submit-btn" id="login-submit-btn">Masuk &amp; Tonton
+                        Sekarang</button>
                 </form>
 
                 <div class="auth-help" id="auth-help">
@@ -84,7 +93,8 @@
                         <a href="#category/now-playing" data-category="now-playing">Sedang Tayang</a>
                         <a href="#category/top-rated" data-category="top-rated">Rating Tinggi</a>
                         <a href="#category/upcoming" data-category="upcoming">Segera Tayang</a>
-                        <a href="#mylist" data-route="mylist">Daftar Saya <span id="mylist-badge" class="badge">0</span></a>
+                        <a href="#mylist" data-route="mylist">Daftar Saya <span id="mylist-badge"
+                                class="badge">0</span></a>
                     </nav>
                 </div>
 
@@ -130,7 +140,8 @@
                     <div class="search-wrap" id="search-wrap">
                         <div class="search-bar glass-search">
                             <span class="search-icon" aria-hidden="true">🔍</span>
-                            <input type="search" id="search-input" placeholder="Cari film atau serial... " autocomplete="off" aria-label="Cari film atau serial">
+                            <input type="search" id="search-input" placeholder="Carai film atau serial... (/)"
+                                autocomplete="off" aria-label="Cari film atau serial">
                             <button id="search-btn" type="button" title="Cari">Cari</button>
                         </div>
                         <div id="search-suggestions" class="search-suggestions" role="listbox" hidden></div>
@@ -142,7 +153,8 @@
                             <button type="button" class="auth-sub-badge-btn" id="nav-sub-btn" title="Info Langganan">
                                 <span id="nav-sub-label">💎</span>
                             </button>
-                            <button type="button" class="auth-user-trigger" id="auth-user-trigger" aria-expanded="false" aria-controls="auth-user-dropdown">
+                            <button type="button" class="auth-user-trigger" id="auth-user-trigger" aria-expanded="false"
+                                aria-controls="auth-user-dropdown">
                                 <span class="auth-user-name" id="auth-user-name"></span>
                                 <span class="auth-caret" aria-hidden="true">▾</span>
                             </button>
@@ -155,9 +167,11 @@
                             <a href="#continue" class="auth-dropdown-item" data-dropdown-nav>⏯ Lanjutkan Menonton</a>
                             <a href="#history" class="auth-dropdown-item" data-dropdown-nav>🕒 Riwayat Tontonan</a>
                             <a href="#mylist" class="auth-dropdown-item" data-dropdown-nav>✓ Daftar Saya</a>
-                            <button type="button" class="auth-dropdown-item" id="dropdown-sub-btn">💎 Info Langganan QRIS</button>
+                            <button type="button" class="auth-dropdown-item" id="dropdown-sub-btn">💎 Info Langganan
+                                QRIS</button>
                             <div class="auth-dropdown-sep"></div>
-                            <button type="button" class="auth-dropdown-item is-danger" id="auth-logout-btn">Keluar</button>
+                            <button type="button" class="auth-dropdown-item is-danger"
+                                id="auth-logout-btn">Keluar</button>
                         </div>
                     </div>
                 </div>
@@ -221,13 +235,15 @@
         <div id="trailer-modal" class="trailer-modal" hidden>
             <div class="trailer-modal-backdrop" id="trailer-modal-backdrop"></div>
             <div class="trailer-modal-box" role="dialog" aria-modal="true" aria-label="Trailer Resmi">
-                <button class="trailer-close-btn" id="trailer-close-btn" type="button" aria-label="Tutup trailer">✕</button>
+                <button class="trailer-close-btn" id="trailer-close-btn" type="button"
+                    aria-label="Tutup trailer">✕</button>
                 <div id="trailer-embed-wrap" class="trailer-embed-wrap"></div>
             </div>
         </div>
 
         <footer class="footer">
-            <p>© 2026 <strong>TuanFilm</strong> — Kumpulan Film &amp; Streaming Modern. Data film didukung oleh TMDB.</p>
+            <p>© 2026 <strong>TuanFilm</strong> — Kumpulan Film &amp; Streaming Modern. Data film didukung oleh TMDB.
+            </p>
         </footer>
     </div>
 
@@ -266,7 +282,8 @@
             <div id="sub-confirm-note" class="sub-confirm-note" hidden></div>
 
             <div class="sub-actions">
-                <a class="sub-btn-secondary" href="/qris-rdwn.jpg" download="QRIS-TuanFilm-RDWN-30rb.jpg">⬇ Simpan QRIS</a>
+                <a class="sub-btn-secondary" href="/qris-rdwn.jpg" download="QRIS-TuanFilm-RDWN-30rb.jpg">⬇ Simpan
+                    QRIS</a>
                 <button type="button" class="sub-btn-primary" id="sub-confirm-btn">💬 Konfirmasi Bayar</button>
             </div>
 
@@ -284,4 +301,5 @@
     <script src="/auth.js" defer></script>
     <script src="/app.js" defer></script>
 </body>
+
 </html>
