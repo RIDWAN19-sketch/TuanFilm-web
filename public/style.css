@@ -43,20 +43,21 @@ body {
 }
 
 .nav-container {
-    max-width: 1440px;
+    max-width: 1480px;
     margin: 0 auto;
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0.85rem;
 }
 
 .nav-left {
     display: flex;
     align-items: center;
-    gap: 1.35rem;
+    gap: 1.15rem;
     min-width: 0;
+    flex: 1 1 auto;
 }
 
 .logo {
@@ -73,8 +74,14 @@ body {
 .nav-links {
     display: flex;
     align-items: center;
-    gap: 0.95rem;
+    gap: 0.85rem;
     min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.nav-links::-webkit-scrollbar {
+    display: none;
 }
 
 .nav-links a {
@@ -420,11 +427,11 @@ body {
 }
 
 .slider-arrow.left {
-    left: -12px;
+    left: 6px;
 }
 
 .slider-arrow.right {
-    right: -12px;
+    right: 6px;
 }
 
 /* ================= MOVIE CARD (SLIDER & GRID) ================= */
@@ -764,14 +771,15 @@ body {
     border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-@media (max-width: 1320px) and (min-width: 769px) {
+@media (max-width: 1400px) and (min-width: 769px) {
     .navbar {
-        padding: 0.75rem 3%;
-        background: linear-gradient(to bottom, rgba(0, 0, 0, 0.92) 40%, rgba(0, 0, 0, 0));
+        padding: 0.72rem 3%;
+        background: linear-gradient(to bottom, rgba(0, 0, 0, 0.94) 48%, rgba(0, 0, 0, 0));
     }
     .nav-container {
         flex-wrap: wrap;
-        gap: 0.65rem 1rem;
+        align-items: center;
+        gap: 0.6rem 0.85rem;
     }
     .nav-left,
     .nav-right {
@@ -781,24 +789,34 @@ body {
         order: 1;
         margin-right: auto;
     }
-    .glass-search {
+    .search-wrap {
         order: 2;
-        width: min(320px, 38vw);
+        width: min(320px, 36vw);
+    }
+    .glass-search {
+        width: 100%;
     }
     .glass-search input,
     .glass-search input:focus {
         width: 100%;
         flex: 1;
     }
-    .auth-user-pill {
+    .search-suggestions {
+        width: 100%;
+        left: 0;
+        right: 0;
+    }
+    .auth-user-menu-wrap {
         order: 3;
     }
     .nav-links {
         order: 4;
-        flex: 1 1 auto;
+        flex: 1 1 0;
+        min-width: 0;
         overflow-x: auto;
         scrollbar-width: none;
-        padding-bottom: 2px;
+        padding: 2px 0;
+        gap: 0.9rem;
     }
     .nav-links::-webkit-scrollbar {
         display: none;
@@ -807,46 +825,67 @@ body {
         order: 5;
         flex-shrink: 0;
     }
-    .container {
-        padding-top: 8.2rem;
+    .hero-billboard {
+        padding-top: 7.5rem;
     }
+    .container,
     .detail-header {
-        padding-top: 8.2rem;
+        padding-top: 8.6rem;
     }
 }
 
 @media (max-width: 768px) {
     .navbar {
-        padding: 0.7rem 3.5% 0.8rem;
-        background: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 55%, rgba(0, 0, 0, 0));
+        padding: calc(0.65rem + env(safe-area-inset-top)) 3.5% 0.78rem;
+        background: linear-gradient(to bottom, rgba(0, 0, 0, 0.96) 62%, rgba(0, 0, 0, 0));
     }
     .nav-container {
         flex-wrap: wrap;
-        gap: 0.58rem;
+        gap: 0.55rem;
     }
     .nav-left,
     .nav-right {
         display: contents;
     }
-    /* Baris 1: Logo di kiri & Profil di kanan dengan ruang lega */
+    /* Baris 1: Logo di kiri & Menu Profil di kanan */
     .navbar .logo {
         order: 1;
-        font-size: 1.4rem;
+        font-size: 1.38rem;
         margin-right: auto;
     }
-    .auth-user-pill {
+    .auth-user-menu-wrap {
         order: 2;
         margin-left: 0;
         flex-shrink: 0;
     }
-    /* Baris 2: Kotak pencarian lebar penuh agar nyaman diketik di Android */
-    .glass-search {
+    .auth-user-pill {
+        gap: 0.35rem;
+        padding: 0.2rem 0.28rem 0.2rem 0.24rem;
+    }
+    .auth-user-trigger {
+        padding: 0.18rem 0.32rem 0.18rem 0.1rem;
+        font-size: 0.78rem;
+    }
+    .auth-user-name {
+        max-width: 86px;
+    }
+    .auth-user-dropdown {
+        right: 0;
+        min-width: 215px;
+        max-width: calc(100vw - 24px);
+    }
+    /* Baris 2: Kotak pencarian lebar penuh */
+    .search-wrap {
         order: 3;
         flex: 1 0 100%;
         width: 100%;
+        min-width: 0;
+    }
+    .glass-search {
+        width: 100%;
         max-width: none;
         min-width: 0;
-        padding: 0.28rem 0.35rem 0.28rem 0.75rem;
+        padding: 0.24rem 0.3rem 0.24rem 0.72rem;
     }
     .glass-search input,
     .glass-search input:focus {
@@ -856,9 +895,14 @@ body {
         font-size: 0.86rem;
     }
     .glass-search button {
-        padding: 0.36rem 0.8rem;
+        padding: 0.38rem 0.82rem;
         font-size: 0.8rem;
         flex-shrink: 0;
+    }
+    .search-suggestions {
+        width: 100%;
+        left: 0;
+        right: 0;
     }
     /* Baris 3: Menu navigasi horizontal pill */
     .nav-links {
@@ -867,7 +911,7 @@ body {
         flex: 1 0 100%;
         width: 100%;
         align-items: center;
-        gap: 0.45rem;
+        gap: 0.42rem;
         overflow-x: auto;
         overscroll-behavior-x: contain;
         -webkit-overflow-scrolling: touch;
@@ -880,13 +924,13 @@ body {
     .nav-links a {
         flex: 0 0 auto;
         white-space: nowrap;
-        padding: 0.38rem 0.85rem;
+        padding: 0.36rem 0.8rem;
         border-radius: 999px;
-        font-size: 0.8rem;
+        font-size: 0.79rem;
         font-weight: 600;
         color: #f0f0f0;
         background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.24);
+        border: 1px solid rgba(255, 255, 255, 0.22);
     }
     .nav-links a:hover,
     .nav-links a.active {
@@ -898,47 +942,310 @@ body {
     /* Baris 4: Filter Negara & Genre sejajar 2 kolom */
     .transparent-dropdown-wrapper {
         order: 5;
-        flex: 1 1 calc(50% - 0.35rem);
+        flex: 1 1 calc(50% - 0.3rem);
         min-width: 0;
     }
     .transparent-dropdown-wrapper .glass-select {
         width: 100%;
-        padding: 0.4rem 0.75rem;
+        padding: 0.42rem 0.72rem;
         border-radius: 999px;
         font-size: 0.8rem;
     }
     .hero-billboard {
         height: auto;
-        min-height: 76vh;
-        padding: 12.2rem 4% 4.5rem;
+        min-height: 78svh;
+        min-height: 78vh;
+        padding: calc(12.2rem + env(safe-area-inset-top)) 4% 4.2rem;
         align-items: flex-end;
+    }
+    .hero-billboard::before {
+        background: linear-gradient(
+            180deg,
+            rgba(20, 20, 20, 0.65) 0%,
+            rgba(20, 20, 20, 0.28) 40%,
+            rgba(20, 20, 20, 0.94) 100%
+        );
     }
     .hero-content {
         margin-top: 0;
+        width: 100%;
+        max-width: none;
+    }
+    .hero-title {
+        font-size: clamp(1.65rem, 6.5vw, 2.3rem);
+    }
+    .hero-meta {
+        gap: 0.65rem;
+        font-size: 0.84rem;
+        flex-wrap: wrap;
+    }
+    .hero-overview {
+        font-size: 0.9rem;
+        -webkit-line-clamp: 2;
+        margin-bottom: 1.1rem;
+    }
+    .hero-actions {
+        gap: 0.55rem;
+    }
+    .btn-netflix-play,
+    .btn-netflix-info {
+        padding: 0.64rem 1.05rem;
+        font-size: 0.88rem;
+        justify-content: center;
     }
     .netflix-rows-container {
-        margin-top: -30px;
+        margin-top: -22px;
+    }
+    .row-section {
+        margin-bottom: 1.7rem;
+    }
+    .row-title {
+        font-size: 1.04rem;
+        flex-wrap: wrap;
+    }
+    .row-title span.tag-transparent {
+        font-size: 0.66rem;
+        padding: 0.14rem 0.48rem;
+    }
+    .row-posters {
+        gap: 0.62rem;
+    }
+    .row-posters .movie-card,
+    .row-posters .skeleton-card {
+        flex: 0 0 134px;
+    }
+    .movie-info {
+        padding: 0.58rem;
+    }
+    .movie-title {
+        font-size: 0.82rem;
+    }
+    .movie-year {
+        font-size: 0.72rem;
+    }
+    .rating {
+        font-size: 0.7rem;
+        padding: 2px 5px;
+    }
+    .card-mylist-btn {
+        width: 26px;
+        height: 26px;
+        font-size: 0.88rem;
     }
     .slider-arrow {
         display: none;
     }
     .container {
-        padding: 12.5rem 4% 2.5rem 4%;
+        padding: calc(12.3rem + env(safe-area-inset-top)) 4% 2.5rem;
     }
     .detail-header {
-        padding: 12.5rem 4% 3rem 4%;
+        padding: calc(12.3rem + env(safe-area-inset-top)) 4% 2.8rem;
     }
-    .movie-grid {
-        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-        gap: 0.9rem;
+    .detail-content {
+        flex-direction: column;
+        align-items: center;
+        text-align: left;
+        gap: 1.35rem;
     }
-}
-@media (max-width: 420px) {
-    .navbar .logo {
+    .detail-poster {
+        width: min(210px, 56vw);
+    }
+    .detail-info {
+        width: 100%;
+        min-width: 0;
+    }
+    .detail-info h1 {
+        font-size: clamp(1.5rem, 5.5vw, 1.95rem);
+    }
+    .detail-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.55rem;
+    }
+    .detail-actions .play-btn {
+        grid-column: 1 / -1;
+        width: 100%;
+        text-align: center;
+    }
+    .detail-actions .btn-trailer,
+    .detail-actions .btn-netflix-info {
+        width: 100%;
+        padding: 0.68rem 0.75rem;
+        font-size: 0.86rem;
+        justify-content: center;
+    }
+    #section-title {
         font-size: 1.25rem;
     }
+    .grid-header-bar {
+        margin-bottom: 1rem;
+    }
+    .country-pills,
+    .livetv-categories {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding-bottom: 0.2rem;
+        -webkit-overflow-scrolling: touch;
+    }
+    .country-pills::-webkit-scrollbar,
+    .livetv-categories::-webkit-scrollbar {
+        display: none;
+    }
+    .country-pill {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        font-size: 0.78rem;
+        padding: 0.36rem 0.75rem;
+    }
+    .movie-grid {
+        grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+        gap: 0.78rem;
+    }
+    .episodes-section {
+        padding: 1rem;
+    }
+    .episodes-grid {
+        grid-template-columns: 1fr;
+        gap: 0.68rem;
+    }
+    .cast-card {
+        flex: 0 0 104px;
+    }
+    .person-header {
+        flex-direction: column;
+        align-items: center;
+        gap: 1.2rem;
+    }
+    .person-photo {
+        width: min(190px, 54vw);
+    }
+    .person-info {
+        width: 100%;
+        min-width: 0;
+    }
+    .person-info h1 {
+        font-size: 1.6rem;
+    }
+    .player-top-bar {
+        gap: 0.5rem;
+    }
+    .player-top-actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+    .player-top-actions .btn-compact {
+        width: 100%;
+        justify-content: center;
+    }
+    .player-episode-nav {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+    }
+    .player-episode-nav button {
+        width: 100%;
+        padding: 0.52rem 0.6rem;
+        font-size: 0.8rem;
+    }
+    .server-selector {
+        padding: 1rem;
+    }
+    .server-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+    }
+    .server-btn {
+        width: 100%;
+        padding: 0.55rem 0.5rem;
+        font-size: 0.78rem;
+        text-align: center;
+    }
+    .livetv-controls {
+        width: 100%;
+    }
+    .livetv-controls .glass-select {
+        flex: 1 1 100%;
+    }
+    .livetv-player-bar {
+        padding: 0.7rem 0.85rem;
+    }
+    .livetv-now-title {
+        font-size: 0.9rem;
+    }
+    .trailer-close-btn {
+        top: 10px;
+        right: 10px;
+        z-index: 5;
+    }
+    .toast {
+        left: 14px;
+        right: 14px;
+        bottom: calc(14px + env(safe-area-inset-bottom));
+        text-align: center;
+        font-size: 0.84rem;
+    }
+    .footer {
+        padding: 1.5rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
+        font-size: 0.78rem;
+    }
+}
+
+@media (max-width: 520px) {
+    .hero-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .hero-actions .btn-netflix-play {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+    .hero-actions .btn-netflix-info {
+        width: 100%;
+        padding: 0.62rem 0.6rem;
+        font-size: 0.82rem;
+    }
+    .discover-controls {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.45rem;
+    }
+    .discover-controls .glass-select:first-child {
+        grid-column: 1 / -1;
+    }
+    .discover-controls .glass-select {
+        width: 100%;
+        font-size: 0.78rem;
+    }
+}
+
+@media (max-width: 420px) {
+    .navbar .logo {
+        font-size: 1.22rem;
+    }
     .auth-user-name {
-        max-width: 105px;
+        max-width: 68px;
+    }
+    .auth-sub-badge-btn {
+        padding: 0 0.42rem;
+        font-size: 0.65rem;
+    }
+    .movie-grid,
+    .livetv-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.62rem;
+    }
+    .hero-billboard {
+        padding-top: calc(11.6rem + env(safe-area-inset-top));
+    }
+    .container,
+    .detail-header {
+        padding-top: calc(11.8rem + env(safe-area-inset-top));
+    }
+    .server-list {
+        grid-template-columns: 1fr;
     }
 }
 
@@ -1680,9 +1987,6 @@ body { overscroll-behavior-y: contain; }
 @media (max-width: 768px) {
     .auth-card {
         padding: 1.5rem 1.25rem;
-    }
-    .auth-user-name {
-        max-width: 130px;
     }
 }
 
@@ -2566,21 +2870,89 @@ body { overscroll-behavior-y: contain; }
     border-color: rgba(255, 213, 79, 0.6);
 }
 
-@media (max-width: 768px) {
-    .search-wrap {
-        order: 3;
-        flex: 1 0 100%;
+/* Subtle focus-visible ring untuk navigasi keyboard */
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible,
+[role="button"]:focus-visible {
+    outline: 2px solid var(--netflix-red);
+    outline-offset: 2px;
+}
+
+/* Final cascade overrides untuk komponen baru di tablet & HP */
+@media (max-width: 1400px) and (min-width: 769px) {
+    .search-suggestions {
         width: 100%;
+        left: 0;
+        right: 0;
+    }
+}
+
+@media (max-width: 768px) {
+    .auth-user-pill {
+        gap: 0.35rem;
+        padding: 0.2rem 0.28rem 0.2rem 0.24rem;
+    }
+    .auth-user-trigger {
+        padding: 0.18rem 0.32rem 0.18rem 0.1rem;
+        font-size: 0.78rem;
+    }
+    .auth-user-name {
+        max-width: 86px;
+    }
+    .auth-user-dropdown {
+        right: 0;
+        min-width: 215px;
+        max-width: calc(100vw - 24px);
     }
     .search-suggestions {
         width: 100%;
         left: 0;
         right: 0;
     }
-    .auth-user-menu-wrap {
-        order: 2;
+    .discover-controls {
+        gap: 0.5rem;
     }
     .discover-controls .glass-select {
-        flex: 1 1 calc(50% - 0.35rem);
+        flex: 1 1 calc(50% - 0.3rem);
+    }
+    .player-top-actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+    .player-top-actions .btn-compact {
+        width: 100%;
+        justify-content: center;
+    }
+    .livetv-player-actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 520px) {
+    .discover-controls {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.45rem;
+    }
+    .discover-controls .glass-select:first-child {
+        grid-column: 1 / -1;
+    }
+    .discover-controls .glass-select {
+        width: 100%;
+        font-size: 0.78rem;
+    }
+}
+
+@media (max-width: 420px) {
+    .auth-user-name {
+        max-width: 68px;
+    }
+    .auth-sub-badge-btn {
+        padding: 0 0.42rem;
+        font-size: 0.65rem;
     }
 }
