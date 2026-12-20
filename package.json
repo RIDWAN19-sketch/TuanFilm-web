@@ -1,14 +1,25 @@
 {
-  "name": "imdb_tmdb",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "tuanfilm-streaming",
+  "version": "1.1.0",
+  "description": "TuanFilm - Streaming film, serial TV/drama, dan siaran TV langsung berbasis Express & TMDB.",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node --watch server.js",
+    "check": "node --check server.js && node --check lib/auth.js && node --check public/auth.js && node --check public/app.js && node --check public/sw.js",
+    "test": "node --test",
+    "hash-password": "node -e \"const { hashPassword } = require('./lib/auth'); const pw = process.argv[1]; if (!pw) { console.error('Gunakan: npm run hash-password -- \\\"password\\\"'); process.exit(1); } console.log(hashPassword(pw));\""
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "streaming",
+    "tmdb",
+    "iptv",
+    "express"
+  ],
+  "author": "RDWN",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
