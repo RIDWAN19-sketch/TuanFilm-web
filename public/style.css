@@ -1966,3 +1966,621 @@ body { overscroll-behavior-y: contain; }
     }
 }
 
+
+/* ================= PEMBARUAN UX, AUTH DROPDOWN, SKELETON & FITUR BARU ================= */
+.auth-help {
+    margin-top: 1.15rem;
+    text-align: center;
+    font-size: 0.82rem;
+    color: #b3b3b3;
+    line-height: 1.5;
+}
+
+.auth-help-link {
+    background: none;
+    border: 0;
+    color: #ff6b72;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+    text-decoration: underline;
+    padding: 0;
+    margin-left: 0.25rem;
+}
+
+.auth-help-link:hover {
+    color: #fff;
+}
+
+.auth-help-note {
+    margin-top: 0.5rem;
+    font-size: 0.78rem;
+    color: #d4d4d8;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 6px;
+    padding: 0.45rem 0.65rem;
+}
+
+/* Account Dropdown & Subscription Pill */
+.auth-user-menu-wrap {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.auth-user-trigger {
+    background: transparent;
+    border: 0;
+    color: #f1f1f1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    cursor: pointer;
+    padding: 0.24rem 0.45rem 0.24rem 0.15rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.auth-caret {
+    font-size: 0.7rem;
+    opacity: 0.75;
+}
+
+.auth-sub-badge-btn {
+    width: auto;
+    min-width: 28px;
+    height: 24px;
+    border-radius: 999px;
+    padding: 0 0.55rem;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffd86b;
+}
+
+.auth-sub-badge-btn.is-active {
+    background: rgba(70, 211, 105, 0.2);
+    color: #46d369;
+    border: 1px solid rgba(70, 211, 105, 0.4);
+}
+
+.auth-sub-badge-btn.is-warning {
+    background: rgba(255, 193, 7, 0.22);
+    color: #ffd54f;
+    border: 1px solid rgba(255, 193, 7, 0.5);
+}
+
+.auth-sub-badge-btn.is-expired {
+    background: rgba(229, 9, 20, 0.25);
+    color: #ff8a8a;
+    border: 1px solid rgba(229, 9, 20, 0.55);
+}
+
+.auth-user-dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 225px;
+    background: #1b1b20;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 12px;
+    padding: 0.45rem;
+    box-shadow: 0 18px 45px rgba(0, 0, 0, 0.8);
+    z-index: 1500;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.auth-dropdown-header {
+    padding: 0.55rem 0.7rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    margin-bottom: 0.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.18rem;
+}
+
+.auth-dropdown-header strong {
+    font-size: 0.9rem;
+    color: #fff;
+}
+
+.dropdown-sub-status {
+    font-size: 0.73rem;
+    color: #b3b3b3;
+}
+
+.dropdown-sub-status.is-active { color: #46d369; }
+.dropdown-sub-status.is-warning { color: #ffd54f; }
+.dropdown-sub-status.is-expired { color: #ff8a8a; }
+
+.auth-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    color: #e5e5e5;
+    text-decoration: none;
+    padding: 0.52rem 0.7rem;
+    border-radius: 7px;
+    font-size: 0.84rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.auth-dropdown-item:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+}
+
+.auth-dropdown-item.is-danger {
+    color: #ff8a8a;
+}
+
+.auth-dropdown-item.is-danger:hover {
+    background: rgba(229, 9, 20, 0.22);
+    color: #fff;
+}
+
+.auth-dropdown-sep {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.1);
+    margin: 0.2rem 0;
+}
+
+/* Live Search Suggestions */
+.search-wrap {
+    position: relative;
+}
+
+.search-suggestions {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: min(340px, 90vw);
+    background: #1a1a1f;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.85);
+    z-index: 1400;
+}
+
+.search-suggestion-item {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    width: 100%;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    padding: 0.55rem 0.7rem;
+    color: #fff;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.search-suggestion-item:last-child {
+    border-bottom: 0;
+}
+
+.search-suggestion-item:hover {
+    background: rgba(229, 9, 20, 0.2);
+}
+
+.search-suggestion-item img,
+.suggest-no-img {
+    width: 36px;
+    height: 52px;
+    border-radius: 4px;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: #2a2a2f;
+    display: grid;
+    place-items: center;
+}
+
+.suggest-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.18rem;
+    min-width: 0;
+}
+
+.suggest-meta strong {
+    font-size: 0.85rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.suggest-meta span {
+    font-size: 0.73rem;
+    color: #b3b3b3;
+}
+
+/* Discover Toolbar & Clear Button */
+.grid-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.btn-clear-list {
+    background: rgba(229, 9, 20, 0.18);
+    border: 1px solid rgba(229, 9, 20, 0.45);
+    color: #ffb8bc;
+    padding: 0.42rem 0.85rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-clear-list:hover {
+    background: var(--netflix-red);
+    color: #fff;
+}
+
+.discover-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    margin-bottom: 1.5rem;
+}
+
+.discover-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+/* Row More Link */
+.row-more-link {
+    color: #b3b3b3;
+    text-decoration: none;
+    font-size: 0.82rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: color 0.15s;
+}
+
+.row-more-link:hover {
+    color: #fff;
+}
+
+/* Card Remove & Poster Fallback */
+.card-remove-btn {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(20, 20, 20, 0.82);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    z-index: 4;
+}
+
+.card-remove-btn:hover {
+    background: var(--netflix-red);
+    border-color: var(--netflix-red);
+}
+
+.poster-fallback {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: #232328;
+    font-size: 2.2rem;
+    color: #777;
+}
+
+/* Skeleton Shimmer */
+@keyframes shimmerSlide {
+    0% { background-position: -400px 0; }
+    100% { background-position: 400px 0; }
+}
+
+.shimmer {
+    background: linear-gradient(90deg, #1d1d22 25%, #2b2b33 50%, #1d1d22 75%);
+    background-size: 800px 100%;
+    animation: shimmerSlide 1.3s infinite linear;
+}
+
+.skeleton-card {
+    flex: 0 0 185px;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #18181b;
+}
+
+.movie-grid .skeleton-card {
+    flex: unset;
+    width: 100%;
+}
+
+.skeleton-poster {
+    width: 100%;
+    padding-top: 150%;
+}
+
+.skeleton-lines {
+    padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.skeleton-line {
+    height: 12px;
+    border-radius: 4px;
+    width: 85%;
+}
+
+.skeleton-line.short {
+    width: 45%;
+}
+
+.skeleton-row-title {
+    width: 240px;
+    height: 20px;
+    border-radius: 6px;
+    margin-bottom: 0.9rem;
+}
+
+.hero-billboard.is-loading {
+    background: linear-gradient(110deg, #151518 20%, #202026 50%, #151518 80%);
+    background-size: 200% 100%;
+    animation: shimmerSlide 1.6s infinite linear;
+}
+
+/* Cast Cards & Person Page */
+.cast-section {
+    margin-top: 2.2rem;
+}
+
+.cast-section h3 {
+    font-size: 1.25rem;
+    margin-bottom: 1rem;
+}
+
+.cast-row {
+    display: flex;
+    gap: 0.9rem;
+    overflow-x: auto;
+    padding-bottom: 0.6rem;
+    scrollbar-width: thin;
+}
+
+.cast-card {
+    flex: 0 0 120px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    padding: 0.55rem;
+    color: #fff;
+    text-align: center;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    transition: border-color 0.2s, transform 0.15s;
+}
+
+.cast-card:hover {
+    border-color: var(--netflix-red);
+    transform: translateY(-2px);
+}
+
+.cast-photo-wrap {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #232328;
+    display: grid;
+    place-items: center;
+    font-size: 1.8rem;
+}
+
+.cast-photo-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.cast-name {
+    font-size: 0.78rem;
+    line-height: 1.25;
+}
+
+.cast-role {
+    font-size: 0.7rem;
+    color: #a1a1aa;
+    line-height: 1.2;
+}
+
+.person-header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2rem;
+    align-items: flex-start;
+}
+
+.person-photo {
+    width: 220px;
+    border-radius: 12px;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.75);
+}
+
+.person-fallback {
+    aspect-ratio: 2 / 3;
+    display: grid;
+    place-items: center;
+    background: #232328;
+    font-size: 4rem;
+}
+
+.person-info {
+    flex: 1;
+    min-width: 260px;
+}
+
+.person-info h1 {
+    font-size: 2.1rem;
+    margin-bottom: 0.75rem;
+}
+
+/* Episode Watched Badge */
+.episode-card-meta-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.episode-watched-btn {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #ddd;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.18rem 0.5rem;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.episode-watched-btn.active {
+    background: rgba(70, 211, 105, 0.2);
+    border-color: rgba(70, 211, 105, 0.6);
+    color: #46d369;
+}
+
+.episode-card.is-watched {
+    border-color: rgba(70, 211, 105, 0.35);
+    background: rgba(70, 211, 105, 0.06);
+}
+
+/* Player Enhancements */
+.player-top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.player-top-bar .back-btn {
+    margin-bottom: 0;
+}
+
+.player-top-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.btn-compact {
+    padding: 0.5rem 0.95rem;
+    font-size: 0.84rem;
+}
+
+.player-loading-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: rgba(10, 10, 12, 0.9);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    color: #d4d4d8;
+    font-size: 0.9rem;
+    pointer-events: none;
+}
+
+/* Live TV Favorite & Controls */
+.livetv-player-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.livetv-action-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    padding: 0.3rem 0.68rem;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.livetv-action-btn:hover {
+    background: rgba(229, 9, 20, 0.75);
+    border-color: var(--netflix-red);
+}
+
+.livetv-count {
+    font-size: 0.82rem;
+    color: #aaa;
+}
+
+.channel-fav-btn {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(20, 20, 20, 0.75);
+    color: #aaa;
+    font-size: 0.88rem;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    z-index: 2;
+}
+
+.channel-fav-btn.active,
+.channel-fav-btn:hover {
+    color: #ffd54f;
+    border-color: rgba(255, 213, 79, 0.6);
+}
+
+@media (max-width: 768px) {
+    .search-wrap {
+        order: 3;
+        flex: 1 0 100%;
+        width: 100%;
+    }
+    .search-suggestions {
+        width: 100%;
+        left: 0;
+        right: 0;
+    }
+    .auth-user-menu-wrap {
+        order: 2;
+    }
+    .discover-controls .glass-select {
+        flex: 1 1 calc(50% - 0.35rem);
+    }
+}
