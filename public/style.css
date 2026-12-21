@@ -720,17 +720,181 @@ body {
     background: rgba(255, 255, 255, 0.08);
     color: #fff;
     border: 1px solid rgba(255, 255, 255, 0.15);
-    padding: 0.6rem 1.15rem;
+    padding: 0.58rem 0.95rem;
     border-radius: 6px;
     cursor: pointer;
     font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
     transition: all 0.2s;
+}
+
+.server-btn.is-unavailable {
+    opacity: 0.58;
+    border-color: rgba(248, 113, 113, 0.35);
+}
+
+.server-btn.is-unavailable:hover {
+    opacity: 1;
 }
 
 .server-btn.active,
 .server-btn:hover {
     background: var(--netflix-red);
     border-color: var(--netflix-red);
+    opacity: 1;
+}
+
+.server-status-dot,
+.legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: inline-block;
+    background: #9ca3af;
+}
+
+.server-btn.is-available .server-status-dot,
+.legend-dot.is-available {
+    background: #46d369;
+    box-shadow: 0 0 6px rgba(70, 211, 105, 0.65);
+}
+
+.server-btn.is-online .server-status-dot,
+.legend-dot.is-online {
+    background: #38bdf8;
+}
+
+.server-btn.is-unknown .server-status-dot,
+.legend-dot.is-unknown {
+    background: #fbbf24;
+}
+
+.server-btn.is-unavailable .server-status-dot,
+.legend-dot.is-unavailable {
+    background: #f87171;
+}
+
+.server-btn.is-checking .server-status-dot {
+    background: #d4d4d8;
+    animation: pulseServerDot 1s ease-in-out infinite;
+}
+
+@keyframes pulseServerDot {
+    0%, 100% { opacity: 0.35; transform: scale(0.85); }
+    50% { opacity: 1; transform: scale(1.1); }
+}
+
+.server-status-badge {
+    font-size: 0.66rem;
+    font-weight: 700;
+    padding: 0.12rem 0.42rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #f4f4f5;
+    letter-spacing: 0.01em;
+}
+
+.server-btn.is-available:not(.active) .server-status-badge {
+    background: rgba(70, 211, 105, 0.2);
+    color: #86efac;
+}
+
+.server-btn.is-online:not(.active) .server-status-badge {
+    background: rgba(56, 189, 248, 0.18);
+    color: #7dd3fc;
+}
+
+.server-btn.is-unknown:not(.active) .server-status-badge {
+    background: rgba(251, 191, 36, 0.18);
+    color: #fde68a;
+}
+
+.server-btn.is-unavailable:not(.active) .server-status-badge {
+    background: rgba(248, 113, 113, 0.18);
+    color: #fca5a5;
+}
+
+.server-selector-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.server-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    margin-top: 0.4rem;
+    font-size: 0.76rem;
+    color: #b3b3b3;
+}
+
+.server-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.btn-recheck-servers {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    padding: 0.46rem 0.9rem;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.btn-recheck-servers:hover:not(:disabled) {
+    background: rgba(229, 9, 20, 0.8);
+    border-color: var(--netflix-red);
+}
+
+.btn-recheck-servers:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.player-server-status {
+    margin: 0.75rem 0 0;
+    padding: 0.65rem 0.95rem;
+    border-radius: 8px;
+    font-size: 0.86rem;
+    font-weight: 500;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    color: #e4e4e7;
+}
+
+.player-server-status.is-available {
+    border-color: rgba(70, 211, 105, 0.45);
+    background: rgba(70, 211, 105, 0.12);
+    color: #bbf7d0;
+}
+
+.player-server-status.is-online {
+    border-color: rgba(56, 189, 248, 0.4);
+    background: rgba(56, 189, 248, 0.1);
+    color: #bae6fd;
+}
+
+.player-server-status.is-unknown {
+    border-color: rgba(251, 191, 36, 0.4);
+    background: rgba(251, 191, 36, 0.1);
+    color: #fde68a;
+}
+
+.player-server-status.is-error {
+    border-color: rgba(248, 113, 113, 0.45);
+    background: rgba(248, 113, 113, 0.12);
+    color: #fecaca;
 }
 
 /* ================= TOAST & FOOTER ================= */
@@ -1138,11 +1302,24 @@ body {
     .player-top-actions {
         width: 100%;
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .player-top-actions .btn-compact:first-child {
+        grid-column: 1 / -1;
     }
     .player-top-actions .btn-compact {
         width: 100%;
         justify-content: center;
+    }
+    .server-btn {
+        justify-content: space-between;
+    }
+    .server-btn-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        flex: 1;
+        text-align: left;
     }
     .player-episode-nav {
         display: grid;
@@ -2925,11 +3102,24 @@ input:focus-visible,
     .player-top-actions {
         width: 100%;
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .player-top-actions .btn-compact:first-child {
+        grid-column: 1 / -1;
     }
     .player-top-actions .btn-compact {
         width: 100%;
         justify-content: center;
+    }
+    .server-btn {
+        justify-content: space-between;
+    }
+    .server-btn-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        flex: 1;
+        text-align: left;
     }
     .livetv-player-actions {
         width: 100%;
