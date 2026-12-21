@@ -5,6 +5,8 @@ let currentBrowseType = 'movie';
 let gridPagination = { endpoint: null, page: 1, totalPages: 1, loading: false };
 let currentDetailMedia = null;
 let currentPlayerContext = null;
+let activeServerCheckController = null;
+let playerSessionCounter = 0;
 let infiniteScrollObserver = null;
 let activeSearchSuggestController = null;
 let searchSuggestTimer = null;
@@ -392,6 +394,18 @@ function handleMainDelegatedClick(e) {
         return;
     }
 
+    const recheckBtn = target.closest('[data-recheck-servers]');
+    if (recheckBtn) {
+        runAutoServerCheck({ refresh: true });
+        return;
+    }
+
+    const nextServerBtn = target.closest('[data-next-available-server]');
+    if (nextServerBtn) {
+        switchToNextAvailableServer();
+        return;
+    }
+
     const favChannelBtn = target.closest('[data-fav-channel]');
     if (favChannelBtn) {
         e.stopPropagation();
@@ -651,6 +665,8 @@ async function handleRouting() {
 
 function showView(viewName) {
     if (viewName !== 'player' && views.player) {
+        cancelActiveServerCheck();
+        clearTimeout(window._playerOverlayTimer);
         const iframe = views.player.querySelector('iframe');
         if (iframe) iframe.src = '';
     }
@@ -1623,7 +1639,14 @@ async function loadPersonDetail(personId) {
     }
 }
 
-/* ================= PLAYER VIDEO (PREFERED SERVER, LOADING OVERLAY, LINTAS SEASON) ================= */
+/* ================= PLAYER VIDEO (AUTO-SELECT SERVER TERSEDIA, LOADING OVERLAY, LINTAS SEASON) ================= */
+function cancelActiveServerCheck() {
+    if (activeServerCheckController) {
+        activeServerCheckController.abort();
+        activeServerCheckController = null;
+    }
+}
+
 function getPreferredServerLabel() {
     try {
         return localStorage.getItem('rdwn_preferred_server') || '';
@@ -1638,6 +1661,81 @@ function savePreferredServerLabel(label) {
     } catch {
         // Abaikan
     }
+}
+
+function getServerStatusMeta(src) {
+    const status = src?.status || 'checking';
+    if (status === 'available') {
+        return { cls: 'is-available', label: 'Tersedia', short: 'Tersedia' };
+    }
+    if (status === 'online') {
+        return { cls: 'is-online', label: 'Server aktif', short: 'Aktif' };
+    }
+    if (status === 'unknown') {
+        return { cls: 'is-unknown', label: 'Perlu cek di player', short: 'Cek' };
+    }
+    if (status === 'unavailable') {
+        return { cls: 'is-unavailable', label: src?.reason || 'Tidak tersedia', short: 'Error' };
+    }
+    return { cls: 'is-checking', label: 'Memeriksa ketersediaan...', short: 'Cek...' };
+}
+
+function pickClientRecommendedServer(sources = [], preferredLabel = '', fallbackIndex = 0) {
+    if (!sources.length) return 0;
+
+    if (preferredLabel) {
+        const prefAvail = sources.findIndex(s => s.label === preferredLabel && s.status === 'available');
+        if (prefAvail >= 0) return prefAvail;
+    }
+
+    const firstAvail = sources.findIndex(s => s.status === 'available');
+    if (firstAvail >= 0) return firstAvail;
+
+    if (preferredLabel) {
+        const prefOnline = sources.findIndex(s => s.label === preferredLabel && s.status === 'online');
+        if (prefOnline >= 0) return prefOnline;
+    }
+
+    const firstOnline = sources.findIndex(s => s.status === 'online');
+    if (firstOnline >= 0) return firstOnline;
+
+    const firstUnknown = sources.findIndex(s => s.status === 'unknown');
+    if (firstUnknown >= 0) return firstUnknown;
+
+    return Number.isInteger(fallbackIndex) && sources[fallbackIndex] ? fallbackIndex : 0;
+}
+
+function renderServerButtonsHTML(sources, activeIndex) {
+    return sources.map((src, idx) => {
+        const meta = getServerStatusMeta(src);
+        const latencyText = typeof src.latencyMs === 'number' && src.latencyMs > 0 ? ` • ${src.latencyMs} ms` : '';
+        const tooltip = `${meta.label}${latencyText}`;
+        return `
+            <button type="button"
+                    class="server-btn ${meta.cls} ${idx === activeIndex ? 'active' : ''}"
+                    data-server-index="${idx}"
+                    title="${escapeHTML(tooltip)}">
+                <span class="server-status-dot" aria-hidden="true"></span>
+                <span class="server-btn-label">${escapeHTML(src.label)}</span>
+                <span class="server-status-badge">${escapeHTML(meta.short)}</span>
+            </button>
+        `;
+    }).join('');
+}
+
+function updatePlayerStatusBanner(message, tone = 'info') {
+    const banner = document.getElementById('player-server-status');
+    if (!banner) return;
+    banner.textContent = message;
+    banner.className = `player-server-status is-${tone}`;
+    banner.hidden = !message;
+}
+
+function setPlayerOverlay(visible, text = 'Menghubungkan ke server video...') {
+    const overlay = document.getElementById('player-loading-overlay');
+    const textEl = document.getElementById('player-loading-text');
+    if (textEl) textEl.textContent = text;
+    if (overlay) overlay.hidden = !visible;
 }
 
 function computeTvNeighbors(detail, season, episode, seasonData) {
@@ -1668,6 +1766,10 @@ function computeTvNeighbors(detail, season, episode, seasonData) {
 }
 
 async function loadPlayer(mediaType, id, season = 1, episode = 1) {
+    cancelActiveServerCheck();
+    clearTimeout(window._playerOverlayTimer);
+    const sessionId = ++playerSessionCounter;
+
     const isTv = mediaType === 'tv';
     views.player.innerHTML = '<div class="loading">Memuat pemutar video...</div>';
     try {
@@ -1679,34 +1781,165 @@ async function loadPlayer(mediaType, id, season = 1, episode = 1) {
         if (isTv) requests.push(fetchJSON(`${API_BASE}/api/tv/season/${encodeURIComponent(id)}/${encodeURIComponent(season)}`));
 
         const [playData, detail, seasonData = null] = await Promise.all(requests);
+        if (sessionId !== playerSessionCounter) return;
 
         addToContinueWatching({ ...detail, media_type: mediaType }, isTv ? { season, episode } : {});
 
-        currentSources = playData.sources || [];
-        const preferred = getPreferredServerLabel();
-        const prefIdx = preferred ? currentSources.findIndex(s => s.label === preferred) : -1;
-        currentSourceIndex = prefIdx >= 0 ? prefIdx : 0;
-        currentPlayerContext = { mediaType, id, title: detail.title || detail.name || 'Tontonan', season, episode };
+        currentSources = (playData.sources || []).map(src => ({ ...src, status: 'checking' }));
+        currentSourceIndex = -1;
+        currentPlayerContext = {
+            sessionId,
+            mediaType,
+            id,
+            title: detail.title || detail.name || 'Tontonan',
+            season,
+            episode
+        };
 
         renderPlayerUI({ mediaType, detail, season, episode, seasonData });
+        runAutoServerCheck({ refresh: false });
     } catch (err) {
+        if (sessionId !== playerSessionCounter) return;
         views.player.innerHTML = `<div class="error">${escapeHTML(err.message || 'Gagal memuat pemutar video.')}</div>`;
     }
 }
 
-function attachPlayerIframeLoadListener() {
+function attachPlayerIframeLoadListener(label = 'server video') {
     const iframe = document.getElementById('main-player-iframe');
-    const overlay = document.getElementById('player-loading-overlay');
-    if (!iframe || !overlay) return;
+    if (!iframe) return;
 
-    overlay.hidden = false;
+    setPlayerOverlay(true, `Menghubungkan ke ${label}...`);
     clearTimeout(window._playerOverlayTimer);
-    window._playerOverlayTimer = setTimeout(() => { overlay.hidden = true; }, 6000);
+    window._playerOverlayTimer = setTimeout(() => { setPlayerOverlay(false); }, 6000);
 
     iframe.addEventListener('load', () => {
         clearTimeout(window._playerOverlayTimer);
-        overlay.hidden = true;
+        setPlayerOverlay(false);
     }, { once: true });
+}
+
+function loadSourceIntoIframe(index, { savePreference = false, notify = false } = {}) {
+    if (!currentSources[index]) return;
+    currentSourceIndex = index;
+    const src = currentSources[index];
+    if (savePreference) {
+        savePreferredServerLabel(src.label);
+    }
+
+    const iframe = document.getElementById('main-player-iframe');
+    const safeUrl = safeExternalHttpsUrl(src.url);
+    if (iframe && safeUrl) {
+        iframe.src = safeUrl;
+        attachPlayerIframeLoadListener(src.label);
+    }
+
+    const listEl = document.getElementById('player-server-list');
+    if (listEl) {
+        listEl.innerHTML = renderServerButtonsHTML(currentSources, currentSourceIndex);
+    }
+
+    if (notify) {
+        showToast(`Beralih ke ${src.label}`);
+    }
+}
+
+async function runAutoServerCheck({ refresh = false } = {}) {
+    const ctx = currentPlayerContext;
+    if (!ctx || !currentSources.length) return;
+
+    cancelActiveServerCheck();
+    const controller = new AbortController();
+    activeServerCheckController = controller;
+    const sessionId = ctx.sessionId;
+
+    const recheckBtn = document.getElementById('recheck-servers-btn');
+    if (recheckBtn) {
+        recheckBtn.disabled = true;
+        recheckBtn.textContent = 'Memeriksa...';
+    }
+
+    const isRefreshingExisting = currentSourceIndex >= 0;
+    if (!isRefreshingExisting) {
+        setPlayerOverlay(true, 'Mencari server yang tersedia secara otomatis...');
+    }
+    updatePlayerStatusBanner('Memeriksa ketersediaan semua server secara otomatis...', 'checking');
+
+    // Reset tampilan status tombol sementara mengecek ulang
+    const listEl = document.getElementById('player-server-list');
+    if (listEl && refresh) {
+        listEl.innerHTML = renderServerButtonsHTML(
+            currentSources.map(s => ({ ...s, status: 'checking' })),
+            currentSourceIndex
+        );
+    }
+
+    const baseCheckUrl = ctx.mediaType === 'tv'
+        ? `/api/tv/check-servers/${encodeURIComponent(ctx.id)}/${encodeURIComponent(ctx.season)}/${encodeURIComponent(ctx.episode)}`
+        : `/api/movies/check-servers/${encodeURIComponent(ctx.id)}`;
+    const checkUrl = `${API_BASE}${baseCheckUrl}${refresh ? '?refresh=1' : ''}`;
+
+    try {
+        const result = await fetchJSON(checkUrl, { signal: controller.signal });
+        if (controller.signal.aborted || currentPlayerContext?.sessionId !== sessionId) return;
+
+        if (Array.isArray(result.sources) && result.sources.length) {
+            currentSources = result.sources;
+        }
+
+        const preferred = getPreferredServerLabel();
+        const chosenIndex = pickClientRecommendedServer(currentSources, preferred, result.recommendedIndex);
+        const chosen = currentSources[chosenIndex];
+        const availableCount = result.availableCount || 0;
+        const onlineCount = result.onlineCount || 0;
+
+        loadSourceIntoIframe(chosenIndex, { savePreference: false, notify: false });
+
+        if (result.allUnavailable) {
+            updatePlayerStatusBanner(
+                'Semua server sedang merespons error/tidak tersedia saat dicek. Anda tetap bisa mencoba server di bawah secara manual atau klik Cek Ulang.',
+                'error'
+            );
+            showToast('Semua server sedang gangguan saat dicek otomatis.');
+        } else if (availableCount > 0) {
+            const prefWasMissing = preferred && chosen.label !== preferred;
+            const note = prefWasMissing
+                ? `Server favorit tidak tersedia. Otomatis memilih ${chosen.label} (${availableCount} server tersedia).`
+                : `Otomatis memilih ${chosen.label} — ${availableCount} server terkonfirmasi tersedia${onlineCount ? `, ${onlineCount} aktif lainnya` : ''}.`;
+            updatePlayerStatusBanner(note, 'available');
+            if (chosenIndex > 0 || prefWasMissing || refresh) {
+                showToast(`Otomatis terhubung ke ${chosen.label}`);
+            }
+        } else {
+            updatePlayerStatusBanner(
+                `Otomatis memilih ${chosen.label} (server aktif tercepat). Jika tidak memutar, klik "Server Berikutnya".`,
+                'online'
+            );
+            if (refresh) {
+                showToast(`Memilih server aktif: ${chosen.label}`);
+            }
+        }
+    } catch (err) {
+        if (err?.name === 'AbortError' || currentPlayerContext?.sessionId !== sessionId) return;
+
+        // Fallback agar pengguna tidak pernah tertahan di layar loading jika pengecekan gagal
+        currentSources = currentSources.map(s => ({ ...s, status: 'unknown', reason: 'Pengecekan gagal' }));
+        const preferred = getPreferredServerLabel();
+        const fallbackIdx = preferred ? Math.max(0, currentSources.findIndex(s => s.label === preferred)) : 0;
+        loadSourceIntoIframe(fallbackIdx, { savePreference: false, notify: false });
+        updatePlayerStatusBanner(
+            `Pengecekan otomatis gagal, memuat ${currentSources[fallbackIdx]?.label || 'Server 1'}. Silakan ganti server jika diperlukan.`,
+            'unknown'
+        );
+    } finally {
+        if (activeServerCheckController === controller) {
+            activeServerCheckController = null;
+        }
+        const btn = document.getElementById('recheck-servers-btn');
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = '↻ Cek Ulang Server';
+        }
+    }
 }
 
 function renderPlayerUI({ mediaType, detail, season = 1, episode = 1, seasonData = null }) {
@@ -1717,14 +1950,6 @@ function renderPlayerUI({ mediaType, detail, season = 1, episode = 1, seasonData
 
     const isTv = mediaType === 'tv';
     const media = normalizeMediaItem({ ...detail, media_type: mediaType });
-    const currentSource = currentSources[currentSourceIndex];
-    const safeUrl = safeExternalHttpsUrl(currentSource.url);
-
-    const serverButtons = currentSources.map((src, idx) => `
-        <button type="button" class="server-btn ${idx === currentSourceIndex ? 'active' : ''}" data-server-index="${idx}">
-            ${escapeHTML(src.label)}
-        </button>
-    `).join('');
 
     let episodeNav = '';
     if (isTv) {
@@ -1750,21 +1975,26 @@ function renderPlayerUI({ mediaType, detail, season = 1, episode = 1, seasonData
             <div class="player-top-bar">
                 <button class="back-btn" type="button" data-nav-hash="${escapeHTML(getMediaDetailHash(media))}">← Kembali ke Detail</button>
                 <div class="player-top-actions">
+                    <button class="btn-netflix-info btn-compact" type="button" data-next-available-server="1">⏭ Server Berikutnya</button>
                     <button class="btn-netflix-info btn-compact" type="button" data-share-title="${escapeHTML(playingTitle)}">↗ Bagikan</button>
-                    <button class="btn-netflix-info btn-compact" type="button" data-report-server="1">⚠ Lapor Server Error</button>
+                    <button class="btn-netflix-info btn-compact" type="button" data-report-server="1">⚠ Lapor Error</button>
                 </div>
             </div>
             <h2 style="margin-bottom: 0.75rem;">Sedang Memutar: ${escapeHTML(playingTitle)}</h2>
             ${episodeNav}
 
+            <div id="player-server-status" class="player-server-status is-checking">
+                Memeriksa ketersediaan semua server secara otomatis...
+            </div>
+
             <div class="iframe-wrapper">
                 <div id="player-loading-overlay" class="player-loading-overlay">
                     <div class="auth-spinner"></div>
-                    <span>Menghubungkan ke server video...</span>
+                    <span id="player-loading-text">Mencari server yang tersedia secara otomatis...</span>
                 </div>
                 <iframe id="main-player-iframe"
                         title="Pemutar ${escapeHTML(playingTitle)}"
-                        src="${escapeHTML(safeUrl)}"
+                        src=""
                         allowfullscreen
                         frameborder="0"
                         scrolling="no"
@@ -1773,32 +2003,67 @@ function renderPlayerUI({ mediaType, detail, season = 1, episode = 1, seasonData
             </div>
 
             <div class="server-selector">
-                <h3>Pilih Server Streaming (server terakhir pilihan Anda diingat otomatis):</h3>
-                <div class="server-list">
-                    ${serverButtons}
+                <div class="server-selector-header">
+                    <div>
+                        <h3>Daftar Server Streaming (otomatis memilih server tersedia)</h3>
+                        <div class="server-legend">
+                            <span><i class="legend-dot is-available"></i>Tersedia</span>
+                            <span><i class="legend-dot is-online"></i>Aktif</span>
+                            <span><i class="legend-dot is-unknown"></i>Perlu Cek</span>
+                            <span><i class="legend-dot is-unavailable"></i>Gangguan</span>
+                        </div>
+                    </div>
+                    <button type="button" id="recheck-servers-btn" class="btn-recheck-servers" data-recheck-servers="1">
+                        ↻ Cek Ulang Server
+                    </button>
+                </div>
+                <div class="server-list" id="player-server-list">
+                    ${renderServerButtonsHTML(currentSources, currentSourceIndex)}
                 </div>
             </div>
         </div>
     `;
-
-    attachPlayerIframeLoadListener();
 }
 
 function changeServer(index) {
     if (!currentSources[index]) return;
-    currentSourceIndex = index;
-    const src = currentSources[index];
-    savePreferredServerLabel(src.label);
-    const iframe = document.getElementById('main-player-iframe');
-    if (iframe) {
-        iframe.src = safeExternalHttpsUrl(src.url);
-        attachPlayerIframeLoadListener();
+    loadSourceIntoIframe(index, { savePreference: true, notify: true });
+}
+
+function switchToNextAvailableServer() {
+    if (!currentSources.length) return;
+    const total = currentSources.length;
+    const start = currentSourceIndex >= 0 ? currentSourceIndex : -1;
+
+    const findNextBy = (predicate) => {
+        for (let offset = 1; offset <= total; offset += 1) {
+            const idx = (start + offset) % total;
+            if (idx !== currentSourceIndex && predicate(currentSources[idx])) {
+                return idx;
+            }
+        }
+        return -1;
+    };
+
+    const nextIdx =
+        findNextBy(s => s.status === 'available') !== -1
+            ? findNextBy(s => s.status === 'available')
+            : findNextBy(s => s.status === 'online') !== -1
+                ? findNextBy(s => s.status === 'online')
+                : findNextBy(s => s.status === 'unknown') !== -1
+                    ? findNextBy(s => s.status === 'unknown')
+                    : (start + 1) % total;
+
+    if (nextIdx === currentSourceIndex) {
+        showToast('Hanya ada satu server yang tersedia.');
+        return;
     }
 
-    document.querySelectorAll('.server-btn').forEach((btn, idx) => {
-        btn.classList.toggle('active', idx === index);
-    });
-    showToast(`Beralih ke ${src.label}`);
+    loadSourceIntoIframe(nextIdx, { savePreference: true, notify: true });
+    updatePlayerStatusBanner(
+        `Beralih ke ${currentSources[nextIdx].label} (${getServerStatusMeta(currentSources[nextIdx]).label}).`,
+        currentSources[nextIdx].status === 'available' ? 'available' : 'online'
+    );
 }
 
 async function reportBrokenServer() {
