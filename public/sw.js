@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tuanfilm-static-v2';
+const CACHE_NAME = 'tuanfilm-static-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
