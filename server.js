@@ -9,6 +9,7 @@ const {
   handleMe,
   handleSubscriptionInfo
 } = require('./lib/auth');
+const { checkAllEmbedSources } = require('./lib/embedChecker');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -107,9 +108,13 @@ class TTLCache {
 
 const tmdbCache = new TTLCache(400);
 const iptvCache = new TTLCache(80);
+const embedCheckCache = new TTLCache(250);
+const inFlightEmbedChecks = new Map();
 const TMDB_CACHE_TTL_MS = 5 * 60 * 1000;
 const IPTV_COUNTRIES_TTL_MS = 60 * 60 * 1000;
 const IPTV_CHANNELS_TTL_MS = 15 * 60 * 1000;
+const EMBED_CHECK_TTL_MS = 10 * 60 * 1000;
+const EMBED_CHECK_FAIL_TTL_MS = 2 * 60 * 1000;
 
 function parsePositiveInt(raw, fallback = null, max = 100000000) {
   const str = String(raw ?? '').trim();
@@ -514,6 +519,43 @@ app.get('/api/movies/trailer/:id', async (req, res) => {
   res.json({ id, media_type: 'movie', trailerKey });
 });
 
+async function resolveCheckedSources(mediaType, id, season = 1, episode = 1, { refresh = false } = {}) {
+  const imdbId = await fetchImdbId(mediaType, id);
+  const cacheKey = `embed:${mediaType}:${id}:${season}:${episode}:${imdbId || 'none'}`;
+
+  if (!refresh) {
+    const cached = embedCheckCache.get(cacheKey);
+    if (cached) return { ...cached, cached: true };
+  }
+
+  if (inFlightEmbedChecks.has(cacheKey)) {
+    return inFlightEmbedChecks.get(cacheKey);
+  }
+
+  const sources = buildEmbedSources(mediaType, id, season, episode, imdbId);
+  const promise = checkAllEmbedSources(sources)
+    .then((result) => {
+      const payload = {
+        id,
+        imdb_id: imdbId,
+        media_type: mediaType,
+        ...(mediaType === 'tv' ? { season, episode } : {}),
+        ...result
+      };
+      const ttl = payload.availableCount > 0 || payload.onlineCount > 0
+        ? EMBED_CHECK_TTL_MS
+        : EMBED_CHECK_FAIL_TTL_MS;
+      embedCheckCache.set(cacheKey, payload, ttl);
+      return payload;
+    })
+    .finally(() => {
+      inFlightEmbedChecks.delete(cacheKey);
+    });
+
+  inFlightEmbedChecks.set(cacheKey, promise);
+  return promise;
+}
+
 app.get('/api/movies/play/:id', async (req, res) => {
   const id = parsePositiveInt(req.params.id);
   if (!id) return res.status(400).json({ error: 'ID film tidak valid' });
@@ -524,6 +566,18 @@ app.get('/api/movies/play/:id', async (req, res) => {
     media_type: 'movie',
     sources: buildEmbedSources('movie', id, 1, 1, imdbId)
   });
+});
+
+app.get('/api/movies/check-servers/:id', async (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  if (!id) return res.status(400).json({ error: 'ID film tidak valid' });
+  try {
+    const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const result = await resolveCheckedSources('movie', id, 1, 1, { refresh });
+    res.json(result);
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memeriksa ketersediaan server film');
+  }
 });
 
 /* ================= ROUTES SERIAL TV / DRAMA ================= */
@@ -681,6 +735,22 @@ app.get('/api/tv/play/:id/:season/:episode', async (req, res) => {
     media_type: 'tv',
     sources: buildEmbedSources('tv', id, season, episode, imdbId)
   });
+});
+
+app.get('/api/tv/check-servers/:id/:season/:episode', async (req, res) => {
+  const id = parsePositiveInt(req.params.id);
+  const season = parsePositiveInt(req.params.season, null, 500);
+  const episode = parsePositiveInt(req.params.episode, null, 2000);
+  if (!id || !season || !episode) {
+    return res.status(400).json({ error: 'Parameter pengecekan server serial tidak valid' });
+  }
+  try {
+    const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const result = await resolveCheckedSources('tv', id, season, episode, { refresh });
+    res.json(result);
+  } catch (e) {
+    sendRouteError(res, e, 'Gagal memeriksa ketersediaan server serial');
+  }
 });
 
 /* ================= PROFIL & FILMOGRAFI PEMERAN ================= */
