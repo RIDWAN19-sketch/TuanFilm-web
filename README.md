@@ -29,6 +29,29 @@ Aplikasi web streaming film, serial TV/drama, trailer resmi, dan siaran TV langs
 | `SUBSCRIPTION_LOCK` | Tidak | Isi `false` untuk membuka kunci langganan bagi semua akun. |
 | `ALLOWED_ORIGINS` | Tidak | Daftar origin tambahan yang diizinkan CORS, dipisah koma. |
 | `ENABLE_DOCS` | Tidak | Isi `true` jika ingin membuka `/docs` di produksi. |
+| `CUSTOM_MOVIES_JSON` | Tidak | Mapping server pribadi khusus **film** (format JSON `TMDB ID -> sumber`), meng-override `data/custom-movies.json`. |
+| `CUSTOM_FRAME_ORIGINS` | Tidak | Daftar origin `https://` tambahan untuk `frame-src` CSP jika memakai server pribadi bertipe `embed`. |
+
+### Menambahkan Server Pribadi (Khusus Film)
+
+Tambahkan mapping `TMDB Movie ID` ke URL file film Anda (MP4, WebM, HLS `.m3u8`, atau embed `<iframe>`) di [`data/custom-movies.json`](data/custom-movies.json):
+
+```json
+{
+  "123456": [
+    {
+      "label": "Server Pribadi (Cloud)",
+      "url": "https://cdn.domain-anda.com/dan-bandung-2026.mp4",
+      "type": "direct",
+      "subtitle": "https://cdn.domain-anda.com/dan-bandung-2026.vtt"
+    }
+  ]
+}
+```
+
+- `type` bersifat opsional (otomatis terdeteksi `direct` untuk `.mp4/.webm/.ogg/.mov/.m4v/.m3u8`, atau `embed` untuk selain itu).
+- Untuk uji coba lokal, file dapat diletakkan di `public/videos/nama-film.mp4` dengan URL `"/videos/nama-film.mp4"`.
+- Fitur ini hanya berlaku untuk **film** (tidak memengaruhi serial TV). Server pribadi yang tersedia akan otomatis diprioritaskan oleh player.
 
 ### Membuat Password Hash (`scrypt`)
 
