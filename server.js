@@ -10,6 +10,7 @@ const {
   handleSubscriptionInfo
 } = require('./lib/auth');
 const { checkAllEmbedSources } = require('./lib/embedChecker');
+const { getCustomMovieSources } = require('./lib/customMovies');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -41,6 +42,19 @@ app.use(cors({
 
 app.use(express.json({ limit: '64kb' }));
 
+const extraFrameOrigins = String(process.env.CUSTOM_FRAME_ORIGINS || '')
+  .split(',')
+  .map(o => o.trim())
+  .filter((o) => {
+    try {
+      const parsed = new URL(o);
+      return parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  })
+  .map(o => new URL(o).origin);
+
 // Security Headers
 app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -48,6 +62,21 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  const frameSrc = [
+    "'self'",
+    'https://www.youtube.com',
+    'https://www.youtube-nocookie.com',
+    'https://vidlink.pro',
+    'https://multiembed.mov',
+    'https://embedwave.cc',
+    'https://www.vidcore.org',
+    'https://vidsrc.sh',
+    'https://vidfast.vc',
+    'https://www.2embed.cc',
+    'https://autoembed.me',
+    'https://drive.google.com',
+    ...extraFrameOrigins
+  ].join(' ');
   res.setHeader(
     'Content-Security-Policy',
     [
@@ -61,7 +90,7 @@ app.use((req, res, next) => {
       "img-src 'self' https: data: blob:",
       "media-src 'self' https: http: blob:",
       "connect-src 'self' https: http:",
-      "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://vidlink.pro https://multiembed.mov https://embedwave.cc https://www.vidcore.org https://vidsrc.sh https://vidfast.vc https://www.2embed.cc https://autoembed.me"
+      `frame-src ${frameSrc}`
     ].join('; ')
   );
   if (IS_PROD) {
@@ -463,7 +492,11 @@ function buildEmbedSources(mediaType, id, season = 1, episode = 1, imdbId = null
         { label: 'Server 8 (AutoEmbed)',   url: `https://autoembed.me/movie/tmdb/${safeId}` }
       ];
 
-  if (!validImdb) return tmdbSources;
+  const customSources = mediaType === 'movie'
+    ? getCustomMovieSources(id, { isProd: IS_PROD })
+    : [];
+
+  if (!validImdb) return [...customSources, ...tmdbSources];
 
   const imdbSources = mediaType === 'tv'
     ? [
@@ -479,7 +512,7 @@ function buildEmbedSources(mediaType, id, season = 1, episode = 1, imdbId = null
         { label: 'Server 12 (AutoEmbed IMDb)', url: `https://autoembed.me/movie/imdb/${validImdb}` }
       ];
 
-  return [...tmdbSources, ...imdbSources];
+  return [...customSources, ...tmdbSources, ...imdbSources];
 }
 
 app.get('/api/movies/detail/:id', async (req, res) => {
@@ -521,7 +554,12 @@ app.get('/api/movies/trailer/:id', async (req, res) => {
 
 async function resolveCheckedSources(mediaType, id, season = 1, episode = 1, { refresh = false } = {}) {
   const imdbId = await fetchImdbId(mediaType, id);
-  const cacheKey = `embed:${mediaType}:${id}:${season}:${episode}:${imdbId || 'none'}`;
+  const sources = buildEmbedSources(mediaType, id, season, episode, imdbId);
+  const customSig = sources
+    .filter(s => s.custom)
+    .map(s => `${s.label}|${s.type}|${s.url}|${s.subtitle || ''}`)
+    .join(';');
+  const cacheKey = `embed:${mediaType}:${id}:${season}:${episode}:${imdbId || 'none'}:${customSig}`;
 
   if (!refresh) {
     const cached = embedCheckCache.get(cacheKey);
@@ -532,8 +570,7 @@ async function resolveCheckedSources(mediaType, id, season = 1, episode = 1, { r
     return inFlightEmbedChecks.get(cacheKey);
   }
 
-  const sources = buildEmbedSources(mediaType, id, season, episode, imdbId);
-  const promise = checkAllEmbedSources(sources)
+  const promise = checkAllEmbedSources(sources, { localPublicDir: path.join(__dirname, 'public') })
     .then((result) => {
       const payload = {
         id,
