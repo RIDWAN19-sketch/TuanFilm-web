@@ -23,6 +23,7 @@ let heroTimer = null;
 let liveTvCountriesCache = null;
 let liveTvState = { country: 'ID', category: 'Semua', query: '', channels: [], categories: [], currentIndex: -1 };
 let liveTvHls = null;
+let playerHls = null;
 
 function escapeHTML(str) {
     return String(str ?? '')
@@ -48,6 +49,47 @@ function safeExternalHttpsUrl(url) {
         return parsed.protocol === 'https:' ? parsed.href : '';
     } catch {
         return '';
+    }
+}
+
+function safePlayableMediaUrl(url) {
+    if (!url || typeof url !== 'string') return '';
+    const str = url.trim();
+    if (str.startsWith('/') && !str.startsWith('//')) {
+        if (/[\r\n\\\0]/.test(str)) return '';
+        return str;
+    }
+    try {
+        const parsed = new URL(str);
+        if (parsed.protocol === 'https:') return parsed.href;
+        const isLocalPage = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
+        if (isLocalPage && parsed.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/i.test(parsed.hostname)) {
+            return parsed.href;
+        }
+        return '';
+    } catch {
+        return '';
+    }
+}
+
+function isHlsStreamUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    const clean = url.trim().split('?')[0].split('#')[0];
+    return /\.m3u8$/i.test(clean);
+}
+
+function stopMovieDirectPlayer() {
+    if (playerHls) {
+        playerHls.destroy();
+        playerHls = null;
+    }
+    const video = document.getElementById('main-player-video');
+    if (video) {
+        video.pause();
+        video.removeAttribute('src');
+        video.removeAttribute('crossorigin');
+        video.innerHTML = '';
+        video.load();
     }
 }
 
@@ -667,6 +709,7 @@ function showView(viewName) {
     if (viewName !== 'player' && views.player) {
         cancelActiveServerCheck();
         clearTimeout(window._playerOverlayTimer);
+        stopMovieDirectPlayer();
         const iframe = views.player.querySelector('iframe');
         if (iframe) iframe.src = '';
     }
@@ -1683,6 +1726,10 @@ function getServerStatusMeta(src) {
 function pickClientRecommendedServer(sources = [], preferredLabel = '', fallbackIndex = 0) {
     if (!sources.length) return 0;
 
+    // Prioritaskan server pribadi yang terkonfirmasi tersedia
+    const customAvail = sources.findIndex(s => s.custom && s.status === 'available');
+    if (customAvail >= 0) return customAvail;
+
     if (preferredLabel) {
         const prefAvail = sources.findIndex(s => s.label === preferredLabel && s.status === 'available');
         if (prefAvail >= 0) return prefAvail;
@@ -1709,10 +1756,12 @@ function renderServerButtonsHTML(sources, activeIndex) {
     return sources.map((src, idx) => {
         const meta = getServerStatusMeta(src);
         const latencyText = typeof src.latencyMs === 'number' && src.latencyMs > 0 ? ` • ${src.latencyMs} ms` : '';
-        const tooltip = `${meta.label}${latencyText}`;
+        const customText = src.custom ? 'Server Pribadi • ' : '';
+        const tooltip = `${customText}${meta.label}${latencyText}`;
+        const customCls = src.custom ? 'is-custom' : '';
         return `
             <button type="button"
-                    class="server-btn ${meta.cls} ${idx === activeIndex ? 'active' : ''}"
+                    class="server-btn ${meta.cls} ${customCls} ${idx === activeIndex ? 'active' : ''}"
                     data-server-index="${idx}"
                     title="${escapeHTML(tooltip)}">
                 <span class="server-status-dot" aria-hidden="true"></span>
@@ -1768,6 +1817,7 @@ function computeTvNeighbors(detail, season, episode, seasonData) {
 async function loadPlayer(mediaType, id, season = 1, episode = 1) {
     cancelActiveServerCheck();
     clearTimeout(window._playerOverlayTimer);
+    stopMovieDirectPlayer();
     const sessionId = ++playerSessionCounter;
 
     const isTv = mediaType === 'tv';
@@ -1818,7 +1868,73 @@ function attachPlayerIframeLoadListener(label = 'server video') {
     }, { once: true });
 }
 
-function loadSourceIntoIframe(index, { savePreference = false, notify = false } = {}) {
+function loadDirectVideoSource(src, safeUrl, video) {
+    const label = src.label || 'Server Pribadi';
+    const sessionId = currentPlayerContext?.sessionId;
+    setPlayerOverlay(true, `Memuat video dari ${label}...`);
+    clearTimeout(window._playerOverlayTimer);
+    window._playerOverlayTimer = setTimeout(() => { setPlayerOverlay(false); }, 8000);
+
+    video.innerHTML = '';
+    const subtitleUrl = src.subtitle ? safePlayableMediaUrl(src.subtitle) : '';
+    if (subtitleUrl) {
+        video.setAttribute('crossorigin', 'anonymous');
+        const track = document.createElement('track');
+        track.kind = 'subtitles';
+        track.srclang = 'id';
+        track.label = 'Indonesia';
+        track.src = subtitleUrl;
+        track.default = true;
+        video.appendChild(track);
+    } else {
+        video.removeAttribute('crossorigin');
+    }
+
+    const onReady = () => {
+        if (currentPlayerContext?.sessionId !== sessionId) return;
+        clearTimeout(window._playerOverlayTimer);
+        setPlayerOverlay(false);
+    };
+
+    const onError = () => {
+        if (currentPlayerContext?.sessionId !== sessionId) return;
+        clearTimeout(window._playerOverlayTimer);
+        setPlayerOverlay(false);
+        updatePlayerStatusBanner(
+            `Gagal memutar file dari ${label}. Pastikan URL video dapat diakses, mendukung CORS/Range, dan berformat MP4 (H.264/AAC) atau HLS (.m3u8).`,
+            'error'
+        );
+    };
+
+    video.onloadedmetadata = onReady;
+    video.oncanplay = onReady;
+    video.onerror = onError;
+
+    if (isHlsStreamUrl(safeUrl)) {
+        if (window.Hls && window.Hls.isSupported()) {
+            playerHls = new window.Hls({ enableWorker: true });
+            playerHls.loadSource(safeUrl);
+            playerHls.attachMedia(video);
+            playerHls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+                onReady();
+                video.play().catch(() => {});
+            });
+            playerHls.on(window.Hls.Events.ERROR, (_, data) => {
+                if (data?.fatal) onError();
+            });
+        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+            video.src = safeUrl;
+            video.play().catch(() => {});
+        } else {
+            onError();
+        }
+    } else {
+        video.src = safeUrl;
+        video.load();
+    }
+}
+
+function loadSourceIntoPlayer(index, { savePreference = false, notify = false } = {}) {
     if (!currentSources[index]) return;
     currentSourceIndex = index;
     const src = currentSources[index];
@@ -1827,10 +1943,28 @@ function loadSourceIntoIframe(index, { savePreference = false, notify = false } 
     }
 
     const iframe = document.getElementById('main-player-iframe');
-    const safeUrl = safeExternalHttpsUrl(src.url);
-    if (iframe && safeUrl) {
+    const video = document.getElementById('main-player-video');
+    const isDirect = src.type === 'direct';
+    const safeUrl = isDirect ? safePlayableMediaUrl(src.url) : safeExternalHttpsUrl(src.url);
+
+    stopMovieDirectPlayer();
+    if (iframe) {
+        iframe.src = '';
+    }
+
+    if (isDirect && video && safeUrl) {
+        if (iframe) iframe.hidden = true;
+        video.hidden = false;
+        loadDirectVideoSource(src, safeUrl, video);
+    } else if (iframe && safeUrl) {
+        if (video) video.hidden = true;
+        iframe.hidden = false;
         iframe.src = safeUrl;
         attachPlayerIframeLoadListener(src.label);
+    } else {
+        clearTimeout(window._playerOverlayTimer);
+        setPlayerOverlay(false);
+        updatePlayerStatusBanner(`URL untuk ${src.label} tidak valid atau diblokir.`, 'error');
     }
 
     const listEl = document.getElementById('player-server-list');
@@ -1892,7 +2026,7 @@ async function runAutoServerCheck({ refresh = false } = {}) {
         const availableCount = result.availableCount || 0;
         const onlineCount = result.onlineCount || 0;
 
-        loadSourceIntoIframe(chosenIndex, { savePreference: false, notify: false });
+        loadSourceIntoPlayer(chosenIndex, { savePreference: false, notify: false });
 
         if (result.allUnavailable) {
             updatePlayerStatusBanner(
@@ -1925,7 +2059,7 @@ async function runAutoServerCheck({ refresh = false } = {}) {
         currentSources = currentSources.map(s => ({ ...s, status: 'unknown', reason: 'Pengecekan gagal' }));
         const preferred = getPreferredServerLabel();
         const fallbackIdx = preferred ? Math.max(0, currentSources.findIndex(s => s.label === preferred)) : 0;
-        loadSourceIntoIframe(fallbackIdx, { savePreference: false, notify: false });
+        loadSourceIntoPlayer(fallbackIdx, { savePreference: false, notify: false });
         updatePlayerStatusBanner(
             `Pengecekan otomatis gagal, memuat ${currentSources[fallbackIdx]?.label || 'Server 1'}. Silakan ganti server jika diperlukan.`,
             'unknown'
@@ -2000,6 +2134,13 @@ function renderPlayerUI({ mediaType, detail, season = 1, episode = 1, seasonData
                         scrolling="no"
                         allow="autoplay; encrypted-media; picture-in-picture">
                 </iframe>
+                <video id="main-player-video"
+                       title="Pemutar ${escapeHTML(playingTitle)}"
+                       controls
+                       playsinline
+                       preload="metadata"
+                       hidden>
+                </video>
             </div>
 
             <div class="server-selector">
@@ -2027,7 +2168,7 @@ function renderPlayerUI({ mediaType, detail, season = 1, episode = 1, seasonData
 
 function changeServer(index) {
     if (!currentSources[index]) return;
-    loadSourceIntoIframe(index, { savePreference: true, notify: true });
+    loadSourceIntoPlayer(index, { savePreference: true, notify: true });
 }
 
 function switchToNextAvailableServer() {
@@ -2059,7 +2200,7 @@ function switchToNextAvailableServer() {
         return;
     }
 
-    loadSourceIntoIframe(nextIdx, { savePreference: true, notify: true });
+    loadSourceIntoPlayer(nextIdx, { savePreference: true, notify: true });
     updatePlayerStatusBanner(
         `Beralih ke ${currentSources[nextIdx].label} (${getServerStatusMeta(currentSources[nextIdx]).label}).`,
         currentSources[nextIdx].status === 'available' ? 'available' : 'online'
