@@ -81,6 +81,7 @@ app.use((req, res, next) => {
     'https://vidbolt.xyz',
     'https://embed.smashystream.com',
     'https://anyembed.xyz',
+    'https://www.bilibili.tv',
     ...extraFrameOrigins
   ].join(' ');
   res.setHeader(
