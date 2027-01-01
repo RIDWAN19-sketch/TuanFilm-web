@@ -75,6 +75,8 @@ app.use((req, res, next) => {
     'https://www.2embed.cc',
     'https://autoembed.me',
     'https://drive.google.com',
+    'https://embed.vidrift.net',
+    'https://vidsrc.buzz',
     ...extraFrameOrigins
   ].join(' ');
   res.setHeader(
@@ -464,55 +466,86 @@ async function fetchImdbId(mediaType, id) {
   }
 }
 
-function buildEmbedSources(mediaType, id, season = 1, episode = 1, imdbId = null) {
+const EMBED_PROVIDERS = [
+  {
+    name: 'VidLink Pro',
+    movie: (id) => `https://vidlink.pro/movie/${id}`,
+    tv: (id, s, e) => `https://vidlink.pro/tv/${id}/${s}/${e}`
+  },
+  {
+    name: 'MultiEmbed',
+    movie: (id) => `https://multiembed.mov/?video_id=${id}&tmdb=1`,
+    tv: (id, s, e) => `https://multiembed.mov/?video_id=${id}&tmdb=1&s=${s}&e=${e}`
+  },
+  {
+    name: 'EmbedWave',
+    movie: (id) => `https://embedwave.cc/embed/movie/${id}`,
+    tv: (id, s, e) => `https://embedwave.cc/embed/tv/${id}/${s}/${e}`
+  },
+  {
+    name: 'VidCore',
+    movie: (id) => `https://www.vidcore.org/embed/movie/${id}`,
+    tv: (id, s, e) => `https://www.vidcore.org/embed/tv/${id}/${s}/${e}`
+  },
+  {
+    name: 'VidSrc',
+    movie: (id) => `https://vidsrc.sh/embed/movie/${id}`,
+    tv: (id, s, e) => `https://vidsrc.sh/embed/tv/${id}/${s}/${e}`
+  },
+  {
+    name: 'VidFast',
+    movie: (id) => `https://vidfast.vc/movie/${id}?autoPlay=true`,
+    tv: (id, s, e) => `https://vidfast.vc/tv/${id}/${s}/${e}?autoPlay=true`
+  },
+  {
+    name: '2Embed',
+    movie: (id) => `https://www.2embed.cc/embed/${id}`,
+    tv: (id, s, e) => `https://www.2embed.cc/embedtv/${id}&s=${s}&e=${e}`
+  },
+  {
+    name: 'AutoEmbed',
+    movie: (id) => `https://autoembed.me/movie/tmdb/${id}`,
+    tv: (id, s, e) => `https://autoembed.me/tv/tmdb/${id}-${s}-${e}`
+  },
+  {
+    name: 'VidRift',
+    movie: (id) => `https://embed.vidrift.net/embed/movie/${id}`,
+    tv: (id, s, e) => `https://embed.vidrift.net/embed/tv/${id}/${s}/${e}`
+  },
+  {
+    name: 'VidSrc Buzz',
+    movie: (id) => `https://vidsrc.buzz/embed/movie/${id}`,
+    tv: (id, s, e) => `https://vidsrc.buzz/embed/tv/${id}/${s}/${e}`
+  }
+];
+
+function buildEmbedSources(mediaType, id, season = 1, episode = 1) {
   const safeId = encodeURIComponent(String(id).trim());
   const safeSeason = Math.max(1, parsePositiveInt(season, 1, 500) || 1);
   const safeEpisode = Math.max(1, parsePositiveInt(episode, 1, 2000) || 1);
-  const validImdb = typeof imdbId === 'string' && /^tt\d+$/i.test(imdbId.trim()) ? imdbId.trim() : null;
+  const typeKey = mediaType === 'tv' ? 'tv' : 'movie';
 
-  const tmdbSources = mediaType === 'tv'
-    ? [
-        { label: 'Server 1 (VidLink Pro)', url: `https://vidlink.pro/tv/${safeId}/${safeSeason}/${safeEpisode}` },
-        { label: 'Server 2 (MultiEmbed)',  url: `https://multiembed.mov/?video_id=${safeId}&tmdb=1&s=${safeSeason}&e=${safeEpisode}` },
-        { label: 'Server 3 (EmbedWave)',   url: `https://embedwave.cc/embed/tv/${safeId}/${safeSeason}/${safeEpisode}` },
-        { label: 'Server 4 (VidCore)',     url: `https://www.vidcore.org/embed/tv/${safeId}/${safeSeason}/${safeEpisode}` },
-        { label: 'Server 5 (VidSrc)',      url: `https://vidsrc.sh/embed/tv/${safeId}/${safeSeason}/${safeEpisode}` },
-        { label: 'Server 6 (VidFast)',     url: `https://vidfast.vc/tv/${safeId}/${safeSeason}/${safeEpisode}` },
-        { label: 'Server 7 (2Embed)',      url: `https://www.2embed.cc/embedtv/${safeId}&s=${safeSeason}&e=${safeEpisode}` },
-        { label: 'Server 8 (AutoEmbed)',   url: `https://autoembed.me/tv/tmdb/${safeId}-${safeSeason}-${safeEpisode}` }
-      ]
-    : [
-        { label: 'Server 1 (VidLink Pro)', url: `https://vidlink.pro/movie/${safeId}` },
-        { label: 'Server 2 (MultiEmbed)',  url: `https://multiembed.mov/?video_id=${safeId}&tmdb=1` },
-        { label: 'Server 3 (EmbedWave)',   url: `https://embedwave.cc/embed/movie/${safeId}` },
-        { label: 'Server 4 (VidCore)',     url: `https://www.vidcore.org/embed/movie/${safeId}` },
-        { label: 'Server 5 (VidSrc)',      url: `https://vidsrc.sh/embed/movie/${safeId}` },
-        { label: 'Server 6 (VidFast)',     url: `https://vidfast.vc/movie/${safeId}` },
-        { label: 'Server 7 (2Embed)',      url: `https://www.2embed.cc/embed/${safeId}` },
-        { label: 'Server 8 (AutoEmbed)',   url: `https://autoembed.me/movie/tmdb/${safeId}` }
-      ];
+  const tmdbSources = EMBED_PROVIDERS
+    .filter(provider => typeof provider[typeKey] === 'function')
+    .map((provider, idx) => ({
+      label: `Server ${idx + 1} (${provider.name})`,
+      url: provider[typeKey](safeId, safeSeason, safeEpisode)
+    }));
 
   const customSources = mediaType === 'movie'
     ? getCustomMovieSources(id, { isProd: IS_PROD })
     : [];
 
-  if (!validImdb) return [...customSources, ...tmdbSources];
-
-  const imdbSources = mediaType === 'tv'
-    ? [
-        { label: 'Server 9 (MultiEmbed IMDb)', url: `https://multiembed.mov/?video_id=${validImdb}&s=${safeSeason}&e=${safeEpisode}` },
-        { label: 'Server 10 (VidSrc IMDb)',    url: `https://vidsrc.sh/embed/tv/${validImdb}/${safeSeason}/${safeEpisode}` },
-        { label: 'Server 11 (2Embed IMDb)',    url: `https://www.2embed.cc/embedtv?imdb=${validImdb}&s=${safeSeason}&e=${safeEpisode}` },
-        { label: 'Server 12 (AutoEmbed IMDb)', url: `https://autoembed.me/tv/imdb/${validImdb}-${safeSeason}-${safeEpisode}` }
-      ]
-    : [
-        { label: 'Server 9 (MultiEmbed IMDb)', url: `https://multiembed.mov/?video_id=${validImdb}` },
-        { label: 'Server 10 (VidSrc IMDb)',    url: `https://vidsrc.sh/embed/movie/${validImdb}` },
-        { label: 'Server 11 (2Embed IMDb)',    url: `https://www.2embed.cc/embed/${validImdb}` },
-        { label: 'Server 12 (AutoEmbed IMDb)', url: `https://autoembed.me/movie/imdb/${validImdb}` }
-      ];
-
-  return [...customSources, ...tmdbSources, ...imdbSources];
+  // Deduplikasi URL (prioritaskan server pribadi jika URL sama)
+  const seenUrls = new Set();
+  const deduped = [];
+  for (const src of [...customSources, ...tmdbSources]) {
+    const key = String(src.url || '').trim().replace(/\/+$/, '');
+    if (!key || seenUrls.has(key)) continue;
+    seenUrls.add(key);
+    deduped.push(src);
+  }
+  return deduped;
 }
 
 app.get('/api/movies/detail/:id', async (req, res) => {
@@ -554,7 +587,7 @@ app.get('/api/movies/trailer/:id', async (req, res) => {
 
 async function resolveCheckedSources(mediaType, id, season = 1, episode = 1, { refresh = false } = {}) {
   const imdbId = await fetchImdbId(mediaType, id);
-  const sources = buildEmbedSources(mediaType, id, season, episode, imdbId);
+  const sources = buildEmbedSources(mediaType, id, season, episode);
   const customSig = sources
     .filter(s => s.custom)
     .map(s => `${s.label}|${s.type}|${s.url}|${s.subtitle || ''}`)
@@ -601,7 +634,7 @@ app.get('/api/movies/play/:id', async (req, res) => {
     id,
     imdb_id: imdbId,
     media_type: 'movie',
-    sources: buildEmbedSources('movie', id, 1, 1, imdbId)
+    sources: buildEmbedSources('movie', id, 1, 1)
   });
 });
 
@@ -770,7 +803,7 @@ app.get('/api/tv/play/:id/:season/:episode', async (req, res) => {
     season,
     episode,
     media_type: 'tv',
-    sources: buildEmbedSources('tv', id, season, episode, imdbId)
+    sources: buildEmbedSources('tv', id, season, episode)
   });
 });
 
