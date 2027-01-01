@@ -77,6 +77,8 @@ app.use((req, res, next) => {
     'https://drive.google.com',
     'https://embed.vidrift.net',
     'https://vidsrc.buzz',
+    'https://mapple.fun',
+    'https://vidbolt.xyz',
     ...extraFrameOrigins
   ].join(' ');
   res.setHeader(
@@ -516,6 +518,16 @@ const EMBED_PROVIDERS = [
     name: 'VidSrc Buzz',
     movie: (id) => `https://vidsrc.buzz/embed/movie/${id}`,
     tv: (id, s, e) => `https://vidsrc.buzz/embed/tv/${id}/${s}/${e}`
+  },
+  {
+    name: 'Mapple',
+    movie: (id) => `https://mapple.fun/watch/movie/${id}`,
+    tv: (id, s, e) => `https://mapple.fun/watch/tv/${id}/${s}-${e}`
+  },
+  {
+    name: 'VidBolt',
+    movie: (id) => `https://vidbolt.xyz/movie/${id}`,
+    tv: (id, s, e) => `https://vidbolt.xyz/tv/${id}/${s}/${e}`
   }
 ];
 
