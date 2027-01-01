@@ -79,6 +79,8 @@ app.use((req, res, next) => {
     'https://vidsrc.buzz',
     'https://mapple.fun',
     'https://vidbolt.xyz',
+    'https://embed.smashystream.com',
+    'https://anyembed.xyz',
     ...extraFrameOrigins
   ].join(' ');
   res.setHeader(
@@ -528,6 +530,11 @@ const EMBED_PROVIDERS = [
     name: 'VidBolt',
     movie: (id) => `https://vidbolt.xyz/movie/${id}`,
     tv: (id, s, e) => `https://vidbolt.xyz/tv/${id}/${s}/${e}`
+  },
+  {
+    name: 'SmashyStream',
+    movie: (id) => `https://embed.smashystream.com/playere.php?tmdb=${id}`,
+    tv: (id, s, e) => `https://embed.smashystream.com/playere.php?tmdb=${id}&season=${s}&episode=${e}`
   }
 ];
 
